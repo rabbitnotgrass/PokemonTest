@@ -60,3 +60,50 @@ float contourEdge(SwiftUI::Layer layer, float2 p) {
     rgb = clamp(rgb, 0.0, float(source.a));
     return half4(half3(rgb), source.a);
 }
+
+
+// A restrained prismatic foil pass for the character artwork.
+// It preserves the original alpha and most of the source color, adding
+// a narrow rainbow sheen that shifts with the card's tilt position.
+[[ stitchable ]] half4 rainbowFoil(
+    float2 position,
+    half4 source,
+    float2 viewSize,
+    float2 pointer,
+    float intensity
+) {
+    float2 size = max(viewSize, float2(1.0));
+    float2 uv = position / size;
+    float2 aim = clamp(pointer, float2(0.0), float2(1.0));
+
+    float2 tilt = aim - float2(0.5);
+    float2 axis = normalize(float2(0.72, 0.52) + tilt * float2(1.15, -1.15));
+    float projected = dot(uv, axis);
+    float sweepPosition = dot(aim, axis);
+
+    // A soft, narrow band instead of a full-image rainbow wash.
+    float distanceToSweep = abs(projected - sweepPosition);
+    float band = 1.0 - smoothstep(0.035, 0.22, distanceToSweep);
+    float shimmer = 0.72 + 0.28 * sin((uv.x * 1.7 + uv.y * 1.3) * 6.2831);
+    float foil = clamp(band * shimmer * intensity, 0.0, 0.42);
+
+    // Smooth spectral gradient: cyan -> blue -> violet -> pink -> gold.
+    float hue = fract(uv.x * 0.58 + uv.y * 0.42 + projected * 0.34 + 0.08);
+    float3 rainbow = 0.5 + 0.5 * cos(
+        6.2831853 * (hue + float3(0.00, 0.67, 0.33))
+    );
+
+    float alpha = float(source.a);
+    if (alpha <= 0.001) {
+        return source;
+    }
+
+    float3 base = float3(source.rgb) / alpha;
+    float3 tinted = mix(base, rainbow, foil * 0.34);
+    // A little luminous lift gives the foil a reflective finish without
+    // introducing a moving white hotspot or changing the character's alpha.
+    tinted += rainbow * foil * 0.10;
+    tinted = clamp(tinted, 0.0, 1.0);
+
+    return half4(half3(tinted * alpha), source.a);
+}
