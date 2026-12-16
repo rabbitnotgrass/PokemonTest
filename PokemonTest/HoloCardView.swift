@@ -49,8 +49,8 @@ struct HoloCardView: View {
             // the card artwork's structural/highlight edges, not just the subject.
             .layerEffect(
                 ShaderLibrary.default.contourGlow(
-                    .float2(SIMD2<Float>(Float(activePointer.x), Float(activePointer.y))),
-                    .float2(SIMD2<Float>(Float(size.width), Float(size.height))),
+                    .float2(Float(activePointer.x), Float(activePointer.y)),
+                    .float2(Float(size.width), Float(size.height)),
                     .float(0.65)
                 ),
                 maxSampleOffset: CGSize(width: 1.5, height: 1.5)
