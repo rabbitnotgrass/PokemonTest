@@ -280,8 +280,8 @@ struct HoloCardView: View {
             .fill(.white.opacity(0.001))
             .colorEffect(
                 ShaderLibrary.default.holoFoil(
-                    .float2(Float(size.width), Float(size.height)),
-                    .float2(Float(pointer.x), Float(pointer.y)),
+                    .float2(SIMD2<Float>(Float(size.width), Float(size.height))),
+                    .float2(SIMD2<Float>(Float(pointer.x), Float(pointer.y))),
                     .float(shimmerPhase),
                     .float(isInteracting ? 1 : 0)
                 )
