@@ -132,8 +132,9 @@ struct HoloCardView: View {
             .resizable()
             .scaledToFit()
             .frame(width: size.width * 0.98, height: size.height * 0.88)
-            .shadow(color: .cyan.opacity(0.42), radius: 18, x: 0, y: 5)
-            .shadow(color: .purple.opacity(0.35), radius: 24, x: 8, y: 12)
+            .shadow(color: .cyan.opacity(isInteracting ? 0.72 : 0.48), radius: isInteracting ? 25 : 19, x: 0, y: 4)
+            .shadow(color: .purple.opacity(isInteracting ? 0.58 : 0.38), radius: isInteracting ? 32 : 25, x: 8, y: 13)
+            .shadow(color: .white.opacity(isInteracting ? 0.18 : 0.08), radius: 7, x: 0, y: -2)
             .offset(
                 x: isInteracting ? (pointer.x - 0.5) * 54 : 0,
                 y: (size.height * 0.015) + (isInteracting ? (pointer.y - 0.5) * 44 : 0)
@@ -233,7 +234,7 @@ struct HoloCardView: View {
                 )
             )
             .blendMode(.screen)
-            .opacity(isInteracting ? 0.95 : 0.62)
+            .opacity(isInteracting ? 1.0 : 0.78)
     }
 
     private var edgeGlint: some View {
@@ -244,8 +245,8 @@ struct HoloCardView: View {
                     startPoint: UnitPoint(x: pointer.x, y: pointer.y),
                     endPoint: UnitPoint(x: 1 - pointer.x, y: 1 - pointer.y)
                 ),
-                lineWidth: isInteracting ? 2 : 1
+                lineWidth: isInteracting ? 2.4 : 1.2
             )
-            .shadow(color: .cyan.opacity(isInteracting ? 0.55 : 0.15), radius: isInteracting ? 12 : 4)
+            .shadow(color: .cyan.opacity(isInteracting ? 0.55 : 0.15), radius: isInteracting ? 17 : 6)
     }
 }
