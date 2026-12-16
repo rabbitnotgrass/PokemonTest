@@ -4,7 +4,9 @@ import SwiftUI
 struct HoloCardView: View {
     @State private var pointer = CGPoint(x: 0.5, y: 0.5)
     @State private var isInteracting = false
-     
+
+    /// Overall contour-light strength. 0.65x keeps the glow visible but restrained.
+    private let contourGlowIntensity: Double = 0.65
 
     private var activePointer: CGPoint {
         isInteracting ? pointer : CGPoint(x: 0.5, y: 0.5)
@@ -171,6 +173,10 @@ struct HoloCardView: View {
             .scaledToFill()
             .frame(width: size.width, height: size.height)
             .clipped()
+            // The transparent PNG preserves its original colors while its alpha
+            // silhouette receives a soft cyan/violet contour emission.
+            .shadow(color: .cyan.opacity(0.34 * contourGlowIntensity), radius: 5, x: 0, y: 0)
+            .shadow(color: .purple.opacity(0.24 * contourGlowIntensity), radius: 10, x: 1, y: 2)
             .allowsHitTesting(false)
     }
 
@@ -252,16 +258,72 @@ struct HoloCardView: View {
         .allowsHitTesting(false)
     }
 
+    /// Card-wide contour glow and a directional highlight sweep that follows tilt.
     private var edgeGlint: some View {
-        RoundedRectangle(cornerRadius: 25, style: .continuous)
-            .stroke(
-                LinearGradient(
-                    colors: [.white.opacity(0.75), .cyan.opacity(0.05), .purple.opacity(0.35), .white.opacity(0.12)],
-                    startPoint: UnitPoint(x: activePointer.x, y: activePointer.y),
-                    endPoint: UnitPoint(x: 1 - activePointer.x, y: 1 - activePointer.y)
-                ),
-                lineWidth: visualIsActive ? 2.4 : 1.2
-            )
-            .shadow(color: .cyan.opacity(visualIsActive ? 0.28 : 0.08), radius: visualIsActive ? 10 : 4)
+        let intensity = contourGlowIntensity
+        let sweepX = activePointer.x
+        let sweepY = activePointer.y
+        let sweepStart = UnitPoint(x: sweepX, y: sweepY)
+        let sweepEnd = UnitPoint(x: 1 - sweepX, y: 1 - sweepY)
+
+        return ZStack {
+            // Broad, soft colored emission around the card silhouette.
+            RoundedRectangle(cornerRadius: 25, style: .continuous)
+                .stroke(
+                    AngularGradient(
+                        colors: [
+                            .cyan.opacity(0.12 * intensity),
+                            .blue.opacity(0.52 * intensity),
+                            .purple.opacity(0.62 * intensity),
+                            .pink.opacity(0.28 * intensity),
+                            .white.opacity(0.72 * intensity),
+                            .cyan.opacity(0.12 * intensity)
+                        ],
+                        center: .center,
+                        startAngle: .degrees(Double(activePointer.x - 0.5) * 100),
+                        endAngle: .degrees(360 + Double(activePointer.y - 0.5) * 100)
+                    ),
+                    lineWidth: visualIsActive ? 2.2 : 1.35
+                )
+                .blur(radius: visualIsActive ? 8 : 5)
+                .opacity(0.9)
+
+            // Crisp metallic edge with a brighter highlight that travels as the card tilts.
+            RoundedRectangle(cornerRadius: 25, style: .continuous)
+                .stroke(
+                    LinearGradient(
+                        stops: [
+                            .init(color: .clear, location: 0),
+                            .init(color: .cyan.opacity(0.18 * intensity), location: 0.28),
+                            .init(color: .white.opacity(0.82 * intensity), location: 0.48),
+                            .init(color: .purple.opacity(0.58 * intensity), location: 0.58),
+                            .init(color: .clear, location: 1)
+                        ],
+                        startPoint: sweepStart,
+                        endPoint: sweepEnd
+                    ),
+                    lineWidth: visualIsActive ? 2.0 : 1.15
+                )
+                .shadow(color: .cyan.opacity(0.22 * intensity), radius: visualIsActive ? 9 : 5)
+                .shadow(color: .purple.opacity(0.18 * intensity), radius: visualIsActive ? 12 : 6)
+
+            // A narrow moving sheen gives the border a foil-like glint, not a surface reflection.
+            RoundedRectangle(cornerRadius: 25, style: .continuous)
+                .stroke(
+                    LinearGradient(
+                        colors: [
+                            .clear,
+                            .white.opacity((visualIsActive ? 0.72 : 0.30) * intensity),
+                            .cyan.opacity(0.42 * intensity),
+                            .clear
+                        ],
+                        startPoint: UnitPoint(x: 1 - sweepY, y: sweepX),
+                        endPoint: UnitPoint(x: sweepY, y: 1 - sweepX)
+                    ),
+                    lineWidth: visualIsActive ? 0.9 : 0.55
+                )
+                .blur(radius: 0.7)
+        }
+        .allowsHitTesting(false)
     }
 }
