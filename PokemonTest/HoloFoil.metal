@@ -1,64 +1,86 @@
 #include <metal_stdlib>
+#include <SwiftUI/SwiftUI.h>
 using namespace metal;
 
-// Stronger holographic lighting for transparent character artwork.
-// The source alpha is preserved so the effect never spills into transparent pixels.
-[[ stitchable ]] half4 holoFoil(
+// Measures local luminance changes while ignoring transparent silhouette edges.
+// Strong internal contrast boundaries (illustration linework) become neon lines.
+float neonLineEdge(SwiftUI::Layer layer, float2 p) {
+    constexpr float d = 1.25;
+
+    half4 center = layer.sample(p);
+    if (center.a < 0.82h) {
+        return 0.0;
+    }
+
+    half4 leftColor  = layer.sample(p + float2(-d, 0.0));
+    half4 rightColor = layer.sample(p + float2( d, 0.0));
+    half4 upColor    = layer.sample(p + float2(0.0, -d));
+    half4 downColor  = layer.sample(p + float2(0.0,  d));
+
+    // Ignore samples crossing the transparent outside of the character.
+    if (leftColor.a < 0.82h || rightColor.a < 0.82h ||
+        upColor.a < 0.82h || downColor.a < 0.82h) {
+        return 0.0;
+    }
+
+    float3 cL = float3(leftColor.rgb) / max(float(leftColor.a), 0.001);
+    float3 cR = float3(rightColor.rgb) / max(float(rightColor.a), 0.001);
+    float3 cU = float3(upColor.rgb) / max(float(upColor.a), 0.001);
+    float3 cD = float3(downColor.rgb) / max(float(downColor.a), 0.001);
+
+    float lL = dot(cL, float3(0.2126, 0.7152, 0.0722));
+    float lR = dot(cR, float3(0.2126, 0.7152, 0.0722));
+    float lU = dot(cU, float3(0.2126, 0.7152, 0.0722));
+    float lD = dot(cD, float3(0.2126, 0.7152, 0.0722));
+
+    float gradient = length(float2(lR - lL, lD - lU));
+    return smoothstep(0.10, 0.30, gradient);
+}
+
+[[ stitchable ]] half4 neonLineGlow(
     float2 position,
-    half4 currentColor,
-    float sizeX,
-    float sizeY,
-    float pointerX,
-    float pointerY,
-    float phase,
-    float interacting
+    SwiftUI::Layer layer
 ) {
-    float2 size = float2(sizeX, sizeY);
-    float2 uv = position / max(size, float2(1.0));
-    float2 pointer = clamp(float2(pointerX, pointerY), float2(0.0), float2(1.0));
-    float2 view = (pointer - 0.5) * 2.0;
+    half4 source = layer.sample(position);
+    float alpha = float(source.a);
 
-    // Tilt changes the direction of the holographic reflection.
-    float diagonal = uv.x * 0.78 + uv.y * 0.46;
-    float tiltShift = dot(view, float2(0.58, -0.44)) * 0.28;
-    float sweep = diagonal + tiltShift + phase * 0.22;
+    // Preserve fully/mostly transparent pixels exactly.
+    if (alpha < 0.02) {
+        return source;
+    }
 
-    // Saturated prismatic spectrum.
-    float hue = fract(sweep * 1.15 + 0.08);
-    float h = hue * 6.0;
-    float c = 0.82;
-    float x = c * (1.0 - abs(fmod(h, 2.0) - 1.0));
-    float3 rainbow;
-    if (h < 1.0) rainbow = float3(c, x, 0.04);
-    else if (h < 2.0) rainbow = float3(x, c, 0.04);
-    else if (h < 3.0) rainbow = float3(0.04, c, x);
-    else if (h < 4.0) rainbow = float3(0.04, x, c);
-    else if (h < 5.0) rainbow = float3(x, 0.04, c);
-    else rainbow = float3(c, 0.04, x);
+    float centerEdge = neonLineEdge(layer, position);
 
-    // Broad luminous foil bands plus fine diffraction lines.
-    float bandWave = sin(sweep * 19.0 + sin(uv.y * 5.0 + phase * 6.28318) * 1.4);
-    float bands = pow(0.5 + 0.5 * bandWave, 2.0);
-    float fineLines = 0.5 + 0.5 * sin(uv.x * 105.0 - uv.y * 63.0 + phase * 4.0);
+    // Nearby contour detections create a soft halo around internal linework.
+    float nearEdge = max(
+        neonLineEdge(layer, position + float2( 2.5, 0.0)),
+        neonLineEdge(layer, position + float2(-2.5, 0.0))
+    );
+    nearEdge = max(nearEdge, max(
+        neonLineEdge(layer, position + float2(0.0,  2.5)),
+        neonLineEdge(layer, position + float2(0.0, -2.5))
+    ));
 
-    // A moving, diagonal white specular streak.
-    float2 delta = uv - pointer;
-    float2 axis = float2(delta.x * 0.78 + delta.y * 0.42,
-                         -delta.x * 0.42 + delta.y * 0.78);
-    float hotspot = exp(-dot(axis * float2(3.2, 1.55), axis * float2(3.2, 1.55)));
-    float streak = exp(-abs(axis.y + sin(phase * 6.28318) * 0.12) * 22.0);
-    float glint = clamp(hotspot * 0.42 + streak * 0.30, 0.0, 0.78);
+    float farEdge = max(
+        neonLineEdge(layer, position + float2( 4.5, 0.0)),
+        neonLineEdge(layer, position + float2(-4.5, 0.0))
+    );
+    farEdge = max(farEdge, max(
+        neonLineEdge(layer, position + float2(0.0,  4.5)),
+        neonLineEdge(layer, position + float2(0.0, -4.5))
+    ));
 
-    float strength = interacting > 0.5 ? 1.0 : 0.78;
-    float foilAmount = (0.10 + bands * 0.43 + fineLines * 0.055) * strength;
+    float glow = clamp(centerEdge * 0.72 + nearEdge * 0.38 + farEdge * 0.16, 0.0, 1.0);
 
-    float3 base = float3(currentColor.rgb);
-    float3 prismatic = mix(base, rainbow, clamp(foilAmount, 0.0, 0.62));
-    float3 lit = prismatic + glint * float3(0.72, 0.86, 1.0);
+    // Cyan-to-violet neon tint, varying gently across the illustration.
+    float hueMix = smoothstep(0.05, 0.95, position.x * 0.65 + position.y * 0.35);
+    float3 neon = mix(float3(0.05, 0.88, 1.0), float3(0.68, 0.20, 1.0), hueMix);
 
-    // A subtle luminous lift keeps dark details readable without washing them out.
-    lit += bands * strength * float3(0.055, 0.075, 0.12);
-    lit = clamp(lit, 0.0, 1.0);
+    float3 rgb = float3(source.rgb);
+    rgb += neon * glow * alpha * 0.82;
+    rgb += float3(0.22, 0.48, 0.62) * centerEdge * alpha * 0.22;
 
-    return half4(half3(lit), currentColor.a);
+    // Keep valid premultiplied output and the original image alpha.
+    rgb = clamp(rgb, 0.0, alpha);
+    return half4(half3(rgb), source.a);
 }
