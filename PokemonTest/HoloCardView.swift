@@ -140,7 +140,12 @@ struct HoloCardView: View {
                 .resizable()
                 .scaledToFit()
                 .frame(width: size.width * 0.98, height: size.height * 0.88)
-                 // Strong alpha-based rim glow around the character silhouette.
+                // Detect internal illustration contours and add a restrained neon emission.
+                .layerEffect(
+                    ShaderLibrary.default.neonLineGlow(),
+                    maxSampleOffset: CGSize(width: 6, height: 6)
+                )
+                // Keep a separate soft glow around the outer silhouette.
                 .shadow(color: .cyan.opacity(visualIsActive ? 0.62 : 0.42), radius: visualIsActive ? 20 : 15, x: 0, y: 2)
                 .shadow(color: .purple.opacity(visualIsActive ? 0.48 : 0.30), radius: visualIsActive ? 25 : 19, x: 5, y: 8)
                 .shadow(color: .pink.opacity(visualIsActive ? 0.30 : 0.18), radius: 10, x: -3, y: -2)
