@@ -33,6 +33,12 @@ struct HoloCardView: View {
                 decorativeRings(in: size)
                 foregroundCreature(in: size)
 
+                // The frame is anchored to the card/background coordinate space.
+                // It does not inherit the character's parallax offset.
+                subjectFrame(in: size)
+                    .zIndex(2)
+                    .allowsHitTesting(false)
+
                 cardText
 
                 edgeGlint
@@ -158,10 +164,6 @@ struct HoloCardView: View {
                 .shadow(color: .purple.opacity(visualIsActive ? 0.24 : 0.12), radius: visualIsActive ? 20 : 14, x: 6, y: 9)
                 .shadow(color: .white.opacity(visualIsActive ? 0.10 : 0.04), radius: 5, x: 0, y: -2)
 
-            // A separate transparent-looking frame layer sits above the character.
-            // It shares the character's movement, but receives no holographic shader.
-            subjectFrame(in: size)
-                .allowsHitTesting(false)
         }
         .offset(
             x: visualIsActive ? (activePointer.x - 0.5) * 54 : 0,
@@ -171,12 +173,13 @@ struct HoloCardView: View {
     }
 
     private func subjectFrame(in size: CGSize) -> some View {
-        let frameWidth = size.width * 0.90
-        let frameHeight = size.height * 0.68
-        let cornerInset: CGFloat = 13
+        // The frame is laid out in the exact same full-card coordinate space as
+        // CardBackground. Only its Z-order differs; it stays still while the
+        // foreground character moves independently in parallax.
+        let frameWidth = size.width * 0.86
+        let frameHeight = size.height * 0.72
 
         return ZStack {
-            // Main polished metal rail.
             RoundedRectangle(cornerRadius: 22, style: .continuous)
                 .stroke(
                     LinearGradient(
@@ -195,11 +198,9 @@ struct HoloCardView: View {
                 .frame(width: frameWidth, height: frameHeight)
                 .shadow(color: .cyan.opacity(0.24), radius: 8)
 
-            // Dark inner bevel gives the frame a physical, machined edge.
             RoundedRectangle(cornerRadius: 17, style: .continuous)
                 .stroke(.black.opacity(0.28), lineWidth: 1)
-                .padding(4)
-                .frame(width: frameWidth, height: frameHeight)
+                .frame(width: frameWidth - 8, height: frameHeight - 8)
 
             RoundedRectangle(cornerRadius: 16, style: .continuous)
                 .stroke(
@@ -210,10 +211,8 @@ struct HoloCardView: View {
                     ),
                     lineWidth: 0.8
                 )
-                .padding(7)
-                .frame(width: frameWidth, height: frameHeight)
+                .frame(width: frameWidth - 14, height: frameHeight - 14)
 
-            // Reinforced corner brackets.
             VStack {
                 HStack {
                     frameCornerMark
@@ -227,10 +226,8 @@ struct HoloCardView: View {
                     frameCornerMark.rotationEffect(.degrees(180))
                 }
             }
-            .padding(cornerInset)
-            .frame(width: frameWidth, height: frameHeight)
+            .frame(width: frameWidth - 22, height: frameHeight - 22)
 
-            // Small fastening studs on the vertical rails.
             VStack {
                 Spacer()
                 HStack {
@@ -242,7 +239,6 @@ struct HoloCardView: View {
             }
             .frame(width: frameWidth - 5, height: frameHeight * 0.70)
 
-            // Fine accent rails keep the center open and let the character remain visible.
             HStack(spacing: 0) {
                 Capsule()
                     .fill(LinearGradient(colors: [.cyan.opacity(0.75), .white.opacity(0.18)], startPoint: .top, endPoint: .bottom))
@@ -254,18 +250,15 @@ struct HoloCardView: View {
             }
             .frame(width: frameWidth - 3)
 
-            // Centered crystal details on the top and bottom rails.
             VStack {
                 frameCrystal
-                    .offset(y: -1)
                 Spacer()
                 frameCrystal
-                    .offset(y: 1)
             }
             .frame(height: frameHeight + 1)
         }
+        // Explicit full-card frame keeps the overlay centered on CardBackground.
         .frame(width: size.width, height: size.height)
-        .allowsHitTesting(false)
     }
 
     private var frameCornerMark: some View {
