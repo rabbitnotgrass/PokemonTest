@@ -5,13 +5,22 @@ struct HoloCardView: View {
     @State private var pointer = CGPoint(x: 0.5, y: 0.5)
     @State private var isInteracting = false
     @State private var shimmerPhase: Float = 0
+    @StateObject private var motion = CardMotionManager()
+
+    private var activePointer: CGPoint {
+        isInteracting ? pointer : motion.pointer
+    }
+
+    private var visualIsActive: Bool {
+        isInteracting || motion.isMoving
+    }
 
     private var tiltX: Double {
-        isInteracting ? Double((pointer.y - 0.5) * -64) : 0
+        isInteracting ? Double((pointer.y - 0.5) * -64) : -motion.pitchDegrees
     }
 
     private var tiltY: Double {
-        isInteracting ? Double((pointer.x - 0.5) * 76) : 0
+        isInteracting ? Double((pointer.x - 0.5) * 76) : motion.rollDegrees
     }
 
     var body: some View {
@@ -43,12 +52,12 @@ struct HoloCardView: View {
                         lineWidth: 1.15
                     )
             }
-            .shadow(color: .cyan.opacity(isInteracting ? 0.28 : 0.13), radius: 25, x: -8, y: 4)
+            .shadow(color: .cyan.opacity(visualIsActive ? 0.28 : 0.13), radius: 25, x: -8, y: 4)
             .shadow(color: .purple.opacity(0.22), radius: 30, x: 12, y: 18)
             .shadow(color: .black.opacity(0.55), radius: 28, x: 0, y: 22)
             .rotation3DEffect(.degrees(tiltX), axis: (x: 1, y: 0, z: 0), perspective: 0.52)
             .rotation3DEffect(.degrees(tiltY), axis: (x: 0, y: 1, z: 0), perspective: 0.52)
-            .scaleEffect(isInteracting ? 1.025 : 1)
+            .scaleEffect(visualIsActive ? 1.025 : 1)
             .animation(.interactiveSpring(response: 0.24, dampingFraction: 0.72), value: pointer)
             .animation(.spring(response: 0.48, dampingFraction: 0.72), value: isInteracting)
             .contentShape(RoundedRectangle(cornerRadius: 25, style: .continuous))
@@ -69,9 +78,13 @@ struct HoloCardView: View {
                     }
             )
             .onAppear {
+                motion.start()
                 withAnimation(.linear(duration: 8).repeatForever(autoreverses: false)) {
                     shimmerPhase = 1
                 }
+            }
+            .onDisappear {
+                motion.stop()
             }
         }
         .accessibilityLabel("Interactive holographic trading card. Drag to tilt.")
@@ -97,8 +110,8 @@ struct HoloCardView: View {
             .clipped()
             .scaleEffect(1.045)
             .offset(
-                x: isInteracting ? (0.5 - pointer.x) * 22 : 0,
-                y: isInteracting ? (0.5 - pointer.y) * 18 : 0
+                x: visualIsActive ? (0.5 - activePointer.x) * 22 : 0,
+                y: visualIsActive ? (0.5 - activePointer.y) * 18 : 0
             )
     }
 
@@ -122,8 +135,8 @@ struct HoloCardView: View {
         }
         .blendMode(.screen)
         .offset(
-            x: isInteracting ? (0.5 - pointer.x) * 28 : 0,
-            y: isInteracting ? (0.5 - pointer.y) * 22 : 0
+            x: visualIsActive ? (0.5 - activePointer.x) * 28 : 0,
+            y: visualIsActive ? (0.5 - activePointer.y) * 22 : 0
         )
     }
 
@@ -132,14 +145,14 @@ struct HoloCardView: View {
             .resizable()
             .scaledToFit()
             .frame(width: size.width * 0.98, height: size.height * 0.88)
-            .shadow(color: .cyan.opacity(isInteracting ? 0.72 : 0.48), radius: isInteracting ? 25 : 19, x: 0, y: 4)
-            .shadow(color: .purple.opacity(isInteracting ? 0.58 : 0.38), radius: isInteracting ? 32 : 25, x: 8, y: 13)
-            .shadow(color: .white.opacity(isInteracting ? 0.18 : 0.08), radius: 7, x: 0, y: -2)
+            .shadow(color: .cyan.opacity(visualIsActive ? 0.72 : 0.48), radius: visualIsActive ? 25 : 19, x: 0, y: 4)
+            .shadow(color: .purple.opacity(visualIsActive ? 0.58 : 0.38), radius: visualIsActive ? 32 : 25, x: 8, y: 13)
+            .shadow(color: .white.opacity(visualIsActive ? 0.18 : 0.08), radius: 7, x: 0, y: -2)
             .offset(
-                x: isInteracting ? (pointer.x - 0.5) * 54 : 0,
-                y: (size.height * 0.015) + (isInteracting ? (pointer.y - 0.5) * 44 : 0)
+                x: visualIsActive ? (activePointer.x - 0.5) * 54 : 0,
+                y: (size.height * 0.015) + (visualIsActive ? (activePointer.y - 0.5) * 44 : 0)
             )
-            .scaleEffect(isInteracting ? 1.045 : 1)
+            .scaleEffect(visualIsActive ? 1.045 : 1)
     }
 
     private var cardText: some View {
@@ -227,14 +240,14 @@ struct HoloCardView: View {
                 ShaderLibrary.default.holoFoil(
                     .float(Float(size.width)),
                     .float(Float(size.height)),
-                    .float(Float(pointer.x)),
-                    .float(Float(pointer.y)),
+                    .float(Float(activePointer.x)),
+                    .float(Float(activePointer.y)),
                     .float(shimmerPhase),
-                    .float(isInteracting ? 1 : 0)
+                    .float(visualIsActive ? 1 : 0)
                 )
             )
             .blendMode(.screen)
-            .opacity(isInteracting ? 1.0 : 0.78)
+            .opacity(visualIsActive ? 1.0 : 0.78)
     }
 
     private var edgeGlint: some View {
@@ -242,11 +255,11 @@ struct HoloCardView: View {
             .stroke(
                 LinearGradient(
                     colors: [.white.opacity(0.75), .cyan.opacity(0.05), .purple.opacity(0.35), .white.opacity(0.12)],
-                    startPoint: UnitPoint(x: pointer.x, y: pointer.y),
-                    endPoint: UnitPoint(x: 1 - pointer.x, y: 1 - pointer.y)
+                    startPoint: UnitPoint(x: activePointer.x, y: activePointer.y),
+                    endPoint: UnitPoint(x: 1 - activePointer.x, y: 1 - activePointer.y)
                 ),
-                lineWidth: isInteracting ? 2.4 : 1.2
+                lineWidth: visualIsActive ? 2.4 : 1.2
             )
-            .shadow(color: .cyan.opacity(isInteracting ? 0.55 : 0.15), radius: isInteracting ? 17 : 6)
+            .shadow(color: .cyan.opacity(visualIsActive ? 0.55 : 0.15), radius: visualIsActive ? 17 : 6)
     }
 }
