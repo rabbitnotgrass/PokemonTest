@@ -5,9 +5,9 @@ A native SwiftUI + Metal prototype for an interactive 2.5D holographic trading c
 ## Features
 
 - Touch-driven 3D tilt with perspective and spring return.
-- Independent background and foreground parallax layers.
+- Separate background and transparent foreground artwork with independent parallax.
 - Metal-based prismatic foil shader that responds to pointer position.
-- Animated shimmer, star field, reflective edge and layered glow.
+- Animated shimmer, reflective edge and layered glow.
 - Reusable `HoloCardView` component.
 
 ## Run
@@ -18,20 +18,18 @@ A native SwiftUI + Metal prototype for an interactive 2.5D holographic trading c
 
 The project currently targets iOS 26.2, matching the existing project configuration.
 
-## Replace the demo artwork
+## Artwork assets
 
-The current card uses original SwiftUI placeholder artwork so the project runs without external image assets.
+The card now loads the generated artwork from `PokemonTest/Assets.xcassets`:
 
-For a more convincing card-specific 2.5D result, prepare:
+- `CardBackground`: full-bleed background artwork. It moves slightly during drag to create the distant layer.
+- `CardSubject`: foreground creature artwork. It moves farther than the background to create the main parallax separation.
+- `CardDepth`: optional grayscale depth-map asset reserved for a future depth-aware shader pass. It is not currently sampled by the renderer.
 
-- `card-background.png`: the card art with the foreground character removed and the background filled in.
-- `card-subject.png`: transparent PNG containing only the character.
-- Optional depth map / additional foreground FX layers.
-
-Add the images to `PokemonTest/Assets.xcassets` and replace the placeholder content in `HoloCardView.foregroundCreature(in:)` and `backgroundArtwork(in:)` with image layers. Keep the foreground layer moving farther than the background layer to exaggerate parallax.
+To replace the artwork, keep the asset catalog names `CardBackground` and `CardSubject`, or update the corresponding `Image(...)` names in `HoloCardView.swift`. The subject image should have a transparent alpha channel for clean compositing.
 
 ## Rendering notes
 
-The Metal function `holoFoil` is called through SwiftUI's `ShaderLibrary`. The shader combines a view-dependent rainbow spectrum, fine interference bands and a specular highlight. The 3D transform and parallax are handled by SwiftUI.
+The Metal function `holoFoil` is called through SwiftUI's `ShaderLibrary`. The shader combines a view-dependent rainbow spectrum, fine interference bands and a specular highlight. The 3D transform and image-layer parallax are handled by SwiftUI.
 
-This is a visual prototype, not a Pokémon game or an official Pokémon product. The demo artwork is original placeholder artwork.
+This is an original-art visual prototype and is not affiliated with any existing trading-card franchise.
