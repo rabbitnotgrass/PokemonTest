@@ -8,7 +8,7 @@ struct HoloCardView: View {
     /// Overall contour-light strength. 0.65x keeps the glow visible but restrained.
     private let contourGlowIntensity: Double = 0.65
     /// Subtle prismatic color on the character only; independent from contour glow.
-    private let rainbowFoilIntensity: Float = 0.35
+    private let rainbowFoilIntensity: Float = 0.72
 
     private var activePointer: CGPoint {
         isInteracting ? pointer : CGPoint(x: 0.5, y: 0.5)
