@@ -6,11 +6,15 @@ using namespace metal;
 [[ stitchable ]] half4 holoFoil(
     float2 position,
     half4 currentColor,
-    float2 size,
-    float2 pointer,
+    float sizeX,
+    float sizeY,
+    float pointerX,
+    float pointerY,
     float phase,
     float interacting
 ) {
+    float2 size = float2(sizeX, sizeY);
+    float2 pointer = float2(pointerX, pointerY);
     float2 uv = position / max(size, float2(1.0));
     float2 p = clamp(pointer, float2(0.0), float2(1.0));
 
