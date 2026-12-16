@@ -33,14 +33,7 @@ struct HoloCardView: View {
                 decorativeRings(in: size)
                 foregroundCreature(in: size)
 
-                // A restrained light source follows device motion across the artwork,
-                // so the background and character react together rather than only the depth layer.
-                motionLight
-
                 cardText
-
-                holoOverlay(size: size)
-                    .allowsHitTesting(false)
 
                 edgeGlint
                     .allowsHitTesting(false)
@@ -150,6 +143,16 @@ struct HoloCardView: View {
             .resizable()
             .scaledToFit()
             .frame(width: size.width * 0.98, height: size.height * 0.88)
+            .colorEffect(
+                ShaderLibrary.default.holoFoil(
+                    .float(Float(size.width * 0.98)),
+                    .float(Float(size.height * 0.88)),
+                    .float(Float(activePointer.x)),
+                    .float(Float(activePointer.y)),
+                    .float(shimmerPhase),
+                    .float(visualIsActive ? 1 : 0)
+                )
+            )
             .shadow(color: .cyan.opacity(visualIsActive ? 0.34 : 0.20), radius: visualIsActive ? 16 : 12, x: 0, y: 4)
             .shadow(color: .purple.opacity(visualIsActive ? 0.24 : 0.12), radius: visualIsActive ? 20 : 14, x: 6, y: 9)
             .shadow(color: .white.opacity(visualIsActive ? 0.10 : 0.04), radius: 5, x: 0, y: -2)
@@ -158,25 +161,6 @@ struct HoloCardView: View {
                 y: (size.height * 0.015) + (visualIsActive ? (activePointer.y - 0.5) * 44 : 0)
             )
             .scaleEffect(visualIsActive ? 1.045 : 1)
-    }
-
-    private var motionLight: some View {
-        GeometryReader { proxy in
-            let point = activePointer
-            RadialGradient(
-                colors: [
-                    .white.opacity(0.22),
-                    .cyan.opacity(0.10),
-                    .clear
-                ],
-                center: UnitPoint(x: point.x, y: point.y),
-                startRadius: 2,
-                endRadius: proxy.size.width * 0.62
-            )
-            .blendMode(.screen)
-            .opacity(visualIsActive ? 0.42 : 0.08)
-        }
-        .allowsHitTesting(false)
     }
 
     private var cardText: some View {
@@ -255,23 +239,6 @@ struct HoloCardView: View {
         }
         .padding(19)
         .allowsHitTesting(false)
-    }
-
-    private func holoOverlay(size: CGSize) -> some View {
-        Rectangle()
-            .fill(.white.opacity(0.001))
-            .colorEffect(
-                ShaderLibrary.default.holoFoil(
-                    .float(Float(size.width)),
-                    .float(Float(size.height)),
-                    .float(Float(activePointer.x)),
-                    .float(Float(activePointer.y)),
-                    .float(shimmerPhase),
-                    .float(visualIsActive ? 1 : 0)
-                )
-            )
-            .blendMode(.screen)
-            .opacity(visualIsActive ? 0.48 : 0.30)
     }
 
     private var edgeGlint: some View {
