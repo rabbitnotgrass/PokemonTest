@@ -28,7 +28,7 @@ struct ContentView: View {
                             .tracking(-1.8)
                             .foregroundStyle(.white)
 
-                        Text("Tilt the card. Watch the foil, light and layers react.")
+                        Text("Tilt your device or drag the card. Watch the foil, light and layers react.")
                             .font(.system(size: 13))
                             .foregroundStyle(.white.opacity(0.55))
                     }
@@ -38,7 +38,8 @@ struct ContentView: View {
                         .padding(.top, 2)
 
                     HStack(spacing: 10) {
-                        featurePill(icon: "hand.draw", title: "3D TILT")
+                        featurePill(icon: "gyroscope", title: "GYRO TILT")
+                        featurePill(icon: "hand.draw", title: "TOUCH")
                         featurePill(icon: "square.3.layers.3d", title: "PARALLAX")
                         featurePill(icon: "sparkles", title: "HOLO FOIL")
                     }
@@ -48,7 +49,7 @@ struct ContentView: View {
                             .font(.system(size: 9, weight: .bold))
                             .tracking(2)
                             .foregroundStyle(.white.opacity(0.38))
-                        Text("A native SwiftUI + Metal prototype. Replace the demo artwork with your own layered card images to create a deeper 2.5D effect.")
+                        Text("A native SwiftUI + Metal prototype. Move your iPhone to tilt the card with Core Motion, or drag it directly. Replace the demo artwork with your own layered card images to create a deeper 2.5D effect.")
                             .font(.system(size: 12))
                             .foregroundStyle(.white.opacity(0.48))
                             .lineSpacing(4)
