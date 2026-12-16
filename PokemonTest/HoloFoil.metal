@@ -1,8 +1,8 @@
 #include <metal_stdlib>
 using namespace metal;
 
-// SwiftUI stitchable shader for a view-angle-driven holographic foil.
-// Arguments are supplied from HoloCardView.holoOverlay.
+// Angle-reactive holographic foil with diagonal interference bands,
+// a moving specular hotspot and fine diffraction texture.
 [[ stitchable ]] half4 holoFoil(
     float2 position,
     half4 currentColor,
@@ -14,37 +14,49 @@ using namespace metal;
     float interacting
 ) {
     float2 size = float2(sizeX, sizeY);
-    float2 pointer = float2(pointerX, pointerY);
     float2 uv = position / max(size, float2(1.0));
-    float2 p = clamp(pointer, float2(0.0), float2(1.0));
+    float2 pointer = clamp(float2(pointerX, pointerY), float2(0.0), float2(1.0));
 
-    float angle = uv.x * 1.25 + uv.y * 0.82
-        + (p.x - 0.5) * 0.75
-        - (p.y - 0.5) * 0.42
-        + phase * 0.22;
+    float2 view = (pointer - 0.5) * 2.0;
+    float diagonal = uv.x * 0.78 + uv.y * 0.46;
+    float tiltShift = dot(view, float2(0.34, -0.26));
+    float sweep = diagonal + tiltShift + phase * 0.16;
 
-    float hue = fract(angle);
+    // Prismatic spectrum.
+    float hue = fract(sweep * 1.35 + 0.08);
     float h = hue * 6.0;
-    float c = 0.72;
+    float c = 0.82;
     float x = c * (1.0 - abs(fmod(h, 2.0) - 1.0));
-    float3 rgb;
+    float3 rainbow;
+    if (h < 1.0) rainbow = float3(c, x, 0.0);
+    else if (h < 2.0) rainbow = float3(x, c, 0.0);
+    else if (h < 3.0) rainbow = float3(0.0, c, x);
+    else if (h < 4.0) rainbow = float3(0.0, x, c);
+    else if (h < 5.0) rainbow = float3(x, 0.0, c);
+    else rainbow = float3(c, 0.0, x);
 
-    if (h < 1.0) rgb = float3(c, x, 0.0);
-    else if (h < 2.0) rgb = float3(x, c, 0.0);
-    else if (h < 3.0) rgb = float3(0.0, c, x);
-    else if (h < 4.0) rgb = float3(0.0, x, c);
-    else if (h < 5.0) rgb = float3(x, 0.0, c);
-    else rgb = float3(c, 0.0, x);
+    // Narrow interference bands resemble a physical diffraction foil.
+    float bandWave = sin((sweep * 34.0) + sin(uv.y * 8.0 + phase * 6.28318) * 1.8);
+    float bands = pow(0.5 + 0.5 * bandWave, 3.0);
+    float fineLines = 0.5 + 0.5 * sin((uv.x * 155.0 - uv.y * 92.0) + phase * 5.0);
 
-    float2 lightVector = uv - p;
-    float distanceToLight = length(lightVector);
-    float specular = exp(-distanceToLight * (interacting > 0.5 ? 7.0 : 4.0));
-    float bands = 0.5 + 0.5 * sin((uv.x * 31.0 + uv.y * 19.0) + phase * 6.28318);
-    float grain = 0.5 + 0.5 * sin(dot(uv * size, float2(0.73, 1.17)));
+    // Specular highlight follows the touch point and stretches along a diagonal.
+    float2 delta = uv - pointer;
+    float2 axis = float2(delta.x * 0.78 + delta.y * 0.42,
+                         -delta.x * 0.42 + delta.y * 0.78);
+    float hotspot = exp(-dot(axis * float2(3.2, 1.65), axis * float2(3.2, 1.65)));
+    float streak = exp(-abs(axis.y + 0.12) * (interacting > 0.5 ? 15.0 : 9.0));
 
-    float alpha = (0.10 + bands * 0.10 + specular * 0.38 + grain * 0.035)
-        * (interacting > 0.5 ? 1.0 : 0.72);
+    float shimmer = 0.5 + 0.5 * sin((uv.x * 17.0 + uv.y * 23.0) + phase * 6.28318);
+    float intensity = interacting > 0.5 ? 1.0 : 0.72;
 
-    float3 color = rgb * (0.48 + bands * 0.28) + float3(specular * 0.72);
-    return half4(half3(color), half(clamp(alpha, 0.0, 0.82)));
+    float3 foil = rainbow * (0.34 + bands * 0.42 + fineLines * 0.08);
+    foil += float3(1.0, 0.96, 0.88) * (hotspot * 0.78 + streak * 0.22);
+    foil += rainbow * shimmer * 0.10;
+
+    float alpha = (0.13 + bands * 0.17 + hotspot * 0.42 + streak * 0.12)
+        * intensity;
+    alpha = clamp(alpha, 0.0, 0.88);
+
+    return half4(half3(foil), half(alpha));
 }
