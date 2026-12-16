@@ -172,17 +172,13 @@ struct HoloCardView: View {
         .scaleEffect(visualIsActive ? 1.045 : 1)
     }
 
-    /// Transparent PNG frame enlarged slightly to cover the background margins.
+    /// Transparent PNG frame aligned to the full card, composited above the character.
     private func subjectFrame(in size: CGSize) -> some View {
-        let frameScale: CGFloat = 1.12
-
         Image("CardFrame")
             .resizable()
             .scaledToFill()
-            .frame(
-                width: size.width * frameScale,
-                height: size.height * frameScale
-            )
+            .frame(width: size.width, height: size.height)
+            .clipped()
             .allowsHitTesting(false)
     }
 
