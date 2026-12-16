@@ -48,15 +48,19 @@ using namespace metal;
     float streak = exp(-abs(axis.y + 0.12) * (interacting > 0.5 ? 20.0 : 14.0));
 
     float shimmer = 0.5 + 0.5 * sin((uv.x * 17.0 + uv.y * 23.0) + phase * 6.28318);
-    float intensity = interacting > 0.5 ? 0.78 : 0.42;
+    // Keep the foil subtle: it modulates the subject image itself instead of
+    // drawing a translucent sheet over the entire card.
+    float intensity = interacting > 0.5 ? 0.58 : 0.30;
 
-    float3 foil = rainbow * (0.16 + bands * 0.22 + fineLines * 0.035);
-    foil += float3(1.0, 0.98, 0.94) * (hotspot * 0.38 + streak * 0.08);
-    foil += rainbow * shimmer * 0.045;
+    float3 foil = rainbow * (0.10 + bands * 0.14 + fineLines * 0.018);
+    foil += float3(1.0, 0.98, 0.94) * (hotspot * 0.24 + streak * 0.045);
+    foil += rainbow * shimmer * 0.025;
 
-    float alpha = (0.055 + bands * 0.075 + hotspot * 0.20 + streak * 0.045)
+    float lightAmount = (0.035 + bands * 0.045 + hotspot * 0.13 + streak * 0.025)
         * intensity;
-    alpha = clamp(alpha, 0.0, 0.38);
+    lightAmount = clamp(lightAmount, 0.0, 0.16);
 
-    return half4(half3(foil), half(alpha));
+    // Preserve the original image alpha so transparent areas stay transparent.
+    half3 litColor = clamp(currentColor.rgb + half3(foil * lightAmount), half3(0.0), half3(1.0));
+    return half4(litColor, currentColor.a);
 }
