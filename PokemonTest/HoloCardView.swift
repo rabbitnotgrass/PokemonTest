@@ -7,11 +7,11 @@ struct HoloCardView: View {
     @State private var shimmerPhase: Float = 0
 
     private var tiltX: Double {
-        isInteracting ? Double((pointer.y - 0.5) * -24) : 0
+        isInteracting ? Double((pointer.y - 0.5) * -64) : 0
     }
 
     private var tiltY: Double {
-        isInteracting ? Double((pointer.x - 0.5) * 28) : 0
+        isInteracting ? Double((pointer.x - 0.5) * 76) : 0
     }
 
     var body: some View {
@@ -97,8 +97,8 @@ struct HoloCardView: View {
             .clipped()
             .scaleEffect(1.045)
             .offset(
-                x: isInteracting ? (0.5 - pointer.x) * 15 : 0,
-                y: isInteracting ? (0.5 - pointer.y) * 12 : 0
+                x: isInteracting ? (0.5 - pointer.x) * 22 : 0,
+                y: isInteracting ? (0.5 - pointer.y) * 18 : 0
             )
     }
 
@@ -122,8 +122,8 @@ struct HoloCardView: View {
         }
         .blendMode(.screen)
         .offset(
-            x: isInteracting ? (0.5 - pointer.x) * 20 : 0,
-            y: isInteracting ? (0.5 - pointer.y) * 15 : 0
+            x: isInteracting ? (0.5 - pointer.x) * 28 : 0,
+            y: isInteracting ? (0.5 - pointer.y) * 22 : 0
         )
     }
 
@@ -135,10 +135,10 @@ struct HoloCardView: View {
             .shadow(color: .cyan.opacity(0.42), radius: 18, x: 0, y: 5)
             .shadow(color: .purple.opacity(0.35), radius: 24, x: 8, y: 12)
             .offset(
-                x: isInteracting ? (pointer.x - 0.5) * 36 : 0,
-                y: (size.height * 0.015) + (isInteracting ? (pointer.y - 0.5) * 30 : 0)
+                x: isInteracting ? (pointer.x - 0.5) * 54 : 0,
+                y: (size.height * 0.015) + (isInteracting ? (pointer.y - 0.5) * 44 : 0)
             )
-            .scaleEffect(isInteracting ? 1.035 : 1)
+            .scaleEffect(isInteracting ? 1.045 : 1)
     }
 
     private var cardText: some View {
