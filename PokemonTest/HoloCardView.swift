@@ -171,76 +171,153 @@ struct HoloCardView: View {
     }
 
     private func subjectFrame(in size: CGSize) -> some View {
-        let frameWidth = size.width * 0.82
-        let frameHeight = size.height * 0.64
+        let frameWidth = size.width * 0.90
+        let frameHeight = size.height * 0.68
+        let cornerInset: CGFloat = 13
 
         return ZStack {
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
+            // Main polished metal rail.
+            RoundedRectangle(cornerRadius: 22, style: .continuous)
                 .stroke(
                     LinearGradient(
-                        colors: [
-                            .white.opacity(0.82),
-                            .cyan.opacity(0.78),
-                            .white.opacity(0.30),
-                            .purple.opacity(0.72),
-                            .white.opacity(0.78)
+                        stops: [
+                            .init(color: .white.opacity(0.88), location: 0),
+                            .init(color: .cyan.opacity(0.82), location: 0.22),
+                            .init(color: .white.opacity(0.34), location: 0.48),
+                            .init(color: .purple.opacity(0.78), location: 0.76),
+                            .init(color: .white.opacity(0.82), location: 1)
                         ],
                         startPoint: .topLeading,
                         endPoint: .bottomTrailing
                     ),
-                    lineWidth: 1.8
+                    lineWidth: 2.2
                 )
-                .shadow(color: .cyan.opacity(0.22), radius: 7)
+                .frame(width: frameWidth, height: frameHeight)
+                .shadow(color: .cyan.opacity(0.24), radius: 8)
+
+            // Dark inner bevel gives the frame a physical, machined edge.
+            RoundedRectangle(cornerRadius: 17, style: .continuous)
+                .stroke(.black.opacity(0.28), lineWidth: 1)
+                .padding(4)
                 .frame(width: frameWidth, height: frameHeight)
 
-            RoundedRectangle(cornerRadius: 15, style: .continuous)
-                .stroke(.white.opacity(0.24), lineWidth: 0.65)
-                .frame(width: frameWidth - 7, height: frameHeight - 7)
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .stroke(
+                    LinearGradient(
+                        colors: [.white.opacity(0.52), .cyan.opacity(0.18), .purple.opacity(0.38), .white.opacity(0.42)],
+                        startPoint: .bottomLeading,
+                        endPoint: .topTrailing
+                    ),
+                    lineWidth: 0.8
+                )
+                .padding(7)
+                .frame(width: frameWidth, height: frameHeight)
 
-            // Small metallic details make it read as a physical picture frame.
+            // Reinforced corner brackets.
+            VStack {
+                HStack {
+                    frameCornerMark
+                    Spacer()
+                    frameCornerMark.rotationEffect(.degrees(90))
+                }
+                Spacer()
+                HStack {
+                    frameCornerMark.rotationEffect(.degrees(-90))
+                    Spacer()
+                    frameCornerMark.rotationEffect(.degrees(180))
+                }
+            }
+            .padding(cornerInset)
+            .frame(width: frameWidth, height: frameHeight)
+
+            // Small fastening studs on the vertical rails.
+            VStack {
+                Spacer()
+                HStack {
+                    frameStud
+                    Spacer()
+                    frameStud
+                }
+                Spacer()
+            }
+            .frame(width: frameWidth - 5, height: frameHeight * 0.70)
+
+            // Fine accent rails keep the center open and let the character remain visible.
             HStack(spacing: 0) {
-                frameCorner
+                Capsule()
+                    .fill(LinearGradient(colors: [.cyan.opacity(0.75), .white.opacity(0.18)], startPoint: .top, endPoint: .bottom))
+                    .frame(width: 1, height: frameHeight * 0.34)
                 Spacer()
-                frameCorner
-                    .rotationEffect(.degrees(90))
+                Capsule()
+                    .fill(LinearGradient(colors: [.purple.opacity(0.65), .white.opacity(0.18)], startPoint: .top, endPoint: .bottom))
+                    .frame(width: 1, height: frameHeight * 0.34)
             }
-            .frame(width: frameWidth - 12)
-            .frame(height: frameHeight - 12)
+            .frame(width: frameWidth - 3)
 
-            HStack {
-                frameCorner
-                    .rotationEffect(.degrees(-90))
+            // Centered crystal details on the top and bottom rails.
+            VStack {
+                frameCrystal
+                    .offset(y: -1)
                 Spacer()
-                frameCorner
-                    .rotationEffect(.degrees(180))
+                frameCrystal
+                    .offset(y: 1)
             }
-            .frame(width: frameWidth - 12)
-            .frame(height: frameHeight - 12)
-
-            RoundedRectangle(cornerRadius: 1)
-                .fill(LinearGradient(colors: [.white.opacity(0.9), .cyan.opacity(0.8)], startPoint: .top, endPoint: .bottom))
-                .frame(width: 7, height: 7)
-                .rotationEffect(.degrees(45))
-                .offset(y: -frameHeight / 2)
-
-            RoundedRectangle(cornerRadius: 1)
-                .fill(LinearGradient(colors: [.purple.opacity(0.8), .white.opacity(0.9)], startPoint: .top, endPoint: .bottom))
-                .frame(width: 7, height: 7)
-                .rotationEffect(.degrees(45))
-                .offset(y: frameHeight / 2)
+            .frame(height: frameHeight + 1)
         }
         .frame(width: size.width, height: size.height)
+        .allowsHitTesting(false)
     }
 
-    private var frameCorner: some View {
+    private var frameCornerMark: some View {
+        ZStack(alignment: .topLeading) {
+            RoundedRectangle(cornerRadius: 1)
+                .fill(.white.opacity(0.88))
+                .frame(width: 17, height: 2)
+            RoundedRectangle(cornerRadius: 1)
+                .fill(.white.opacity(0.88))
+                .frame(width: 2, height: 17)
+            RoundedRectangle(cornerRadius: 1)
+                .fill(.cyan.opacity(0.9))
+                .frame(width: 7, height: 2)
+                .offset(x: 3, y: 4)
+        }
+        .frame(width: 17, height: 17)
+        .shadow(color: .cyan.opacity(0.28), radius: 3)
+    }
+
+    private var frameStud: some View {
+        Circle()
+            .fill(
+                RadialGradient(
+                    colors: [.white.opacity(0.95), .cyan.opacity(0.72), .purple.opacity(0.38)],
+                    center: .center,
+                    startRadius: 0,
+                    endRadius: 4
+                )
+            )
+            .frame(width: 5, height: 5)
+            .overlay(Circle().stroke(.white.opacity(0.72), lineWidth: 0.55))
+            .shadow(color: .cyan.opacity(0.35), radius: 3)
+    }
+
+    private var frameCrystal: some View {
         RoundedRectangle(cornerRadius: 1)
-            .fill(.white.opacity(0.72))
-            .frame(width: 9, height: 2)
-            .overlay(alignment: .leading) {
-                RoundedRectangle(cornerRadius: 1)
-                    .fill(.white.opacity(0.72))
-                    .frame(width: 2, height: 9)
+            .fill(
+                LinearGradient(
+                    colors: [.white.opacity(0.95), .cyan.opacity(0.88), .purple.opacity(0.72)],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
+                )
+            )
+            .frame(width: 8, height: 8)
+            .rotationEffect(.degrees(45))
+            .overlay {
+                RoundedRectangle(cornerRadius: 0.5)
+                    .stroke(.white.opacity(0.8), lineWidth: 0.55)
+                    .frame(width: 8, height: 8)
+                    .rotationEffect(.degrees(45))
             }
+            .shadow(color: .cyan.opacity(0.32), radius: 4)
     }
 
     private var cardText: some View {
