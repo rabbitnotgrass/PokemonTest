@@ -48,21 +48,19 @@ using namespace metal;
     float streak = exp(-abs(axis.y + 0.12) * (interacting > 0.5 ? 16.0 : 12.0));
 
     float shimmer = 0.5 + 0.5 * sin((uv.x * 17.0 + uv.y * 23.0) + phase * 6.28318);
-    // Keep the foil subtle: it modulates the subject image itself instead of
-    // drawing a translucent sheet over the entire card.
-    float intensity = interacting > 0.5 ? 1.0 : 0.52;
+    // Tint the existing artwork instead of adding bright RGB on top.
+    // This avoids the plastic / mirror-like coating while retaining visible foil motion.
+    float intensity = interacting > 0.5 ? 0.82 : 0.38;
 
-    // Stronger prismatic color and a broader specular sweep make the foil
-    // clearly visible on the character while keeping the source artwork readable.
-    float3 foil = rainbow * (0.18 + bands * 0.28 + fineLines * 0.035);
-    foil += float3(1.0, 0.98, 0.94) * (hotspot * 0.42 + streak * 0.085);
-    foil += rainbow * shimmer * 0.055;
+    float spectralStrength = (0.10 + bands * 0.20 + fineLines * 0.018) * intensity;
+    float3 spectralShift = (rainbow - 0.42) * spectralStrength;
+    float shimmerShift = (shimmer - 0.5) * 0.045 * intensity;
 
-    float lightAmount = (0.055 + bands * 0.085 + hotspot * 0.22 + streak * 0.04)
-        * intensity;
-    lightAmount = clamp(lightAmount, 0.0, 0.30);
+    // Keep specular response restrained and multiplicative, not a white overlay.
+    float specular = (hotspot * 0.10 + streak * 0.025) * intensity;
+    float3 colorFactor = float3(1.0) + spectralShift + shimmerShift + specular;
 
-    // Preserve the original image alpha so transparent areas stay transparent.
-    half3 litColor = clamp(currentColor.rgb + half3(foil * lightAmount), half3(0.0), half3(1.0));
+    // Multiplication preserves the character's original shading and transparency.
+    half3 litColor = clamp(currentColor.rgb * half3(colorFactor), half3(0.0), half3(1.0));
     return half4(litColor, currentColor.a);
 }
