@@ -32,6 +32,11 @@ struct HoloCardView: View {
                 backgroundArtwork(in: size)
                 decorativeRings(in: size)
                 foregroundCreature(in: size)
+
+                // A restrained light source follows device motion across the artwork,
+                // so the background and character react together rather than only the depth layer.
+                motionLight
+
                 cardText
 
                 holoOverlay(size: size)
@@ -110,8 +115,8 @@ struct HoloCardView: View {
             .clipped()
             .scaleEffect(1.045)
             .offset(
-                x: visualIsActive ? (0.5 - activePointer.x) * 22 : 0,
-                y: visualIsActive ? (0.5 - activePointer.y) * 18 : 0
+                x: visualIsActive ? (0.5 - activePointer.x) * 30 : 0,
+                y: visualIsActive ? (0.5 - activePointer.y) * 24 : 0
             )
     }
 
@@ -153,6 +158,25 @@ struct HoloCardView: View {
                 y: (size.height * 0.015) + (visualIsActive ? (activePointer.y - 0.5) * 44 : 0)
             )
             .scaleEffect(visualIsActive ? 1.045 : 1)
+    }
+
+    private var motionLight: some View {
+        GeometryReader { proxy in
+            let point = activePointer
+            RadialGradient(
+                colors: [
+                    .white.opacity(0.22),
+                    .cyan.opacity(0.10),
+                    .clear
+                ],
+                center: UnitPoint(x: point.x, y: point.y),
+                startRadius: 2,
+                endRadius: proxy.size.width * 0.62
+            )
+            .blendMode(.screen)
+            .opacity(visualIsActive ? 0.42 : 0.08)
+        }
+        .allowsHitTesting(false)
     }
 
     private var cardText: some View {
