@@ -19,7 +19,7 @@ using namespace metal;
 
     float2 view = (pointer - 0.5) * 2.0;
     float diagonal = uv.x * 0.78 + uv.y * 0.46;
-    float tiltShift = dot(view, float2(0.34, -0.26));
+    float tiltShift = dot(view, float2(0.58, -0.44));
     float sweep = diagonal + tiltShift + phase * 0.16;
 
     // Prismatic spectrum.
@@ -36,29 +36,31 @@ using namespace metal;
     else rainbow = float3(c, 0.0, x);
 
     // Narrow interference bands resemble a physical diffraction foil.
-    float bandWave = sin((sweep * 22.0) + sin(uv.y * 5.0 + phase * 6.28318) * 1.0);
-    float bands = pow(0.5 + 0.5 * bandWave, 4.0);
+    float bandWave = sin((sweep * 25.0) + sin(uv.y * 5.0 + phase * 6.28318) * 1.25);
+    float bands = pow(0.5 + 0.5 * bandWave, 3.2);
     float fineLines = 0.5 + 0.5 * sin((uv.x * 92.0 - uv.y * 54.0) + phase * 3.0);
 
     // Specular highlight follows the touch point and stretches along a diagonal.
     float2 delta = uv - pointer;
     float2 axis = float2(delta.x * 0.78 + delta.y * 0.42,
                          -delta.x * 0.42 + delta.y * 0.78);
-    float hotspot = exp(-dot(axis * float2(4.4, 2.3), axis * float2(4.4, 2.3)));
-    float streak = exp(-abs(axis.y + 0.12) * (interacting > 0.5 ? 20.0 : 14.0));
+    float hotspot = exp(-dot(axis * float2(3.8, 1.9), axis * float2(3.8, 1.9)));
+    float streak = exp(-abs(axis.y + 0.12) * (interacting > 0.5 ? 16.0 : 12.0));
 
     float shimmer = 0.5 + 0.5 * sin((uv.x * 17.0 + uv.y * 23.0) + phase * 6.28318);
     // Keep the foil subtle: it modulates the subject image itself instead of
     // drawing a translucent sheet over the entire card.
-    float intensity = interacting > 0.5 ? 0.58 : 0.30;
+    float intensity = interacting > 0.5 ? 1.0 : 0.52;
 
-    float3 foil = rainbow * (0.10 + bands * 0.14 + fineLines * 0.018);
-    foil += float3(1.0, 0.98, 0.94) * (hotspot * 0.24 + streak * 0.045);
-    foil += rainbow * shimmer * 0.025;
+    // Stronger prismatic color and a broader specular sweep make the foil
+    // clearly visible on the character while keeping the source artwork readable.
+    float3 foil = rainbow * (0.18 + bands * 0.28 + fineLines * 0.035);
+    foil += float3(1.0, 0.98, 0.94) * (hotspot * 0.42 + streak * 0.085);
+    foil += rainbow * shimmer * 0.055;
 
-    float lightAmount = (0.035 + bands * 0.045 + hotspot * 0.13 + streak * 0.025)
+    float lightAmount = (0.055 + bands * 0.085 + hotspot * 0.22 + streak * 0.04)
         * intensity;
-    lightAmount = clamp(lightAmount, 0.0, 0.16);
+    lightAmount = clamp(lightAmount, 0.0, 0.30);
 
     // Preserve the original image alpha so transparent areas stay transparent.
     half3 litColor = clamp(currentColor.rgb + half3(foil * lightAmount), half3(0.0), half3(1.0));
