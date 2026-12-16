@@ -5,22 +5,22 @@ struct HoloCardView: View {
     @State private var pointer = CGPoint(x: 0.5, y: 0.5)
     @State private var isInteracting = false
     @State private var shimmerPhase: Float = 0
-    @StateObject private var motion = CardMotionManager()
+    
 
     private var activePointer: CGPoint {
-        isInteracting ? pointer : motion.pointer
+        isInteracting ? pointer : CGPoint(x: 0.5, y: 0.5)
     }
 
     private var visualIsActive: Bool {
-        isInteracting || motion.isMoving
+        isInteracting
     }
 
     private var tiltX: Double {
-        isInteracting ? Double((pointer.y - 0.5) * -64) : -motion.pitchDegrees
+        isInteracting ? Double((pointer.y - 0.5) * -64) : 0
     }
 
     private var tiltY: Double {
-        isInteracting ? Double((pointer.x - 0.5) * 76) : motion.rollDegrees
+        isInteracting ? Double((pointer.x - 0.5) * 76) : 0
     }
 
     var body: some View {
@@ -82,13 +82,9 @@ struct HoloCardView: View {
                     }
             )
             .onAppear {
-                motion.start()
                 withAnimation(.linear(duration: 8).repeatForever(autoreverses: false)) {
                     shimmerPhase = 1
                 }
-            }
-            .onDisappear {
-                motion.stop()
             }
         }
         .accessibilityLabel("Interactive holographic trading card. Drag to tilt.")
