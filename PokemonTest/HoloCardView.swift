@@ -173,46 +173,42 @@ struct HoloCardView: View {
     }
 
     private func subjectFrame(in size: CGSize) -> some View {
-        // The frame is laid out in the exact same full-card coordinate space as
-        // CardBackground. Only its Z-order differs; it stays still while the
-        // foreground character moves independently in parallax.
-        let frameWidth = size.width * 0.86
-        let frameHeight = size.height * 0.72
+        // Opaque frame rails sit in front of the character. The center is not
+        // filled or tinted, so the original CardSubject pixels show unchanged.
+        let frameWidth = size.width * 0.90
+        let frameHeight = size.height * 0.74
 
         return ZStack {
-            RoundedRectangle(cornerRadius: 22, style: .continuous)
+            // Dark metal body: a thick stroke, not a translucent glass panel.
+            RoundedRectangle(cornerRadius: 23, style: .continuous)
+                .stroke(Color(red: 0.10, green: 0.13, blue: 0.22), lineWidth: 9)
+                .frame(width: frameWidth, height: frameHeight)
+
+            // Solid metallic color on the rail only. The hollow center remains untouched.
+            RoundedRectangle(cornerRadius: 23, style: .continuous)
                 .stroke(
                     LinearGradient(
                         stops: [
-                            .init(color: .white.opacity(0.88), location: 0),
-                            .init(color: .cyan.opacity(0.82), location: 0.22),
-                            .init(color: .white.opacity(0.34), location: 0.48),
-                            .init(color: .purple.opacity(0.78), location: 0.76),
-                            .init(color: .white.opacity(0.82), location: 1)
+                            .init(color: Color(red: 0.94, green: 0.98, blue: 1.0), location: 0),
+                            .init(color: Color(red: 0.30, green: 0.83, blue: 0.96), location: 0.24),
+                            .init(color: Color(red: 0.53, green: 0.48, blue: 0.82), location: 0.52),
+                            .init(color: Color(red: 0.85, green: 0.58, blue: 0.98), location: 0.78),
+                            .init(color: Color(red: 0.96, green: 0.98, blue: 1.0), location: 1)
                         ],
                         startPoint: .topLeading,
                         endPoint: .bottomTrailing
                     ),
-                    lineWidth: 2.2
+                    lineWidth: 5
                 )
                 .frame(width: frameWidth, height: frameHeight)
-                .shadow(color: .cyan.opacity(0.24), radius: 8)
 
-            RoundedRectangle(cornerRadius: 17, style: .continuous)
-                .stroke(.black.opacity(0.28), lineWidth: 1)
+            // A narrow highlight is confined to the inner edge of the metal rail.
+            RoundedRectangle(cornerRadius: 19, style: .continuous)
+                .stroke(.white.opacity(0.78), lineWidth: 0.9)
                 .frame(width: frameWidth - 8, height: frameHeight - 8)
 
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .stroke(
-                    LinearGradient(
-                        colors: [.white.opacity(0.52), .cyan.opacity(0.18), .purple.opacity(0.38), .white.opacity(0.42)],
-                        startPoint: .bottomLeading,
-                        endPoint: .topTrailing
-                    ),
-                    lineWidth: 0.8
-                )
-                .frame(width: frameWidth - 14, height: frameHeight - 14)
-
+            // Corner armor overlaps the artwork slightly, making the frame read
+            // as a foreground object rather than a glass sheet over the subject.
             VStack {
                 HStack {
                     frameCornerMark
@@ -226,39 +222,26 @@ struct HoloCardView: View {
                     frameCornerMark.rotationEffect(.degrees(180))
                 }
             }
-            .frame(width: frameWidth - 22, height: frameHeight - 22)
+            .frame(width: frameWidth - 17, height: frameHeight - 17)
 
-            VStack {
+            HStack {
+                frameStud
                 Spacer()
-                HStack {
-                    frameStud
-                    Spacer()
-                    frameStud
-                }
-                Spacer()
+                frameStud
             }
-            .frame(width: frameWidth - 5, height: frameHeight * 0.70)
+            .frame(width: frameWidth - 8)
+            .offset(y: -frameHeight * 0.24)
 
-            HStack(spacing: 0) {
-                Capsule()
-                    .fill(LinearGradient(colors: [.cyan.opacity(0.75), .white.opacity(0.18)], startPoint: .top, endPoint: .bottom))
-                    .frame(width: 1, height: frameHeight * 0.34)
-                Spacer()
-                Capsule()
-                    .fill(LinearGradient(colors: [.purple.opacity(0.65), .white.opacity(0.18)], startPoint: .top, endPoint: .bottom))
-                    .frame(width: 1, height: frameHeight * 0.34)
-            }
-            .frame(width: frameWidth - 3)
-
-            VStack {
+            HStack {
                 frameCrystal
                 Spacer()
                 frameCrystal
             }
-            .frame(height: frameHeight + 1)
+            .frame(width: frameWidth - 14)
+            .offset(y: frameHeight / 2 - 1)
         }
-        // Explicit full-card frame keeps the overlay centered on CardBackground.
         .frame(width: size.width, height: size.height)
+        .allowsHitTesting(false)
     }
 
     private var frameCornerMark: some View {
