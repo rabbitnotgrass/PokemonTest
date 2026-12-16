@@ -7,6 +7,8 @@ struct HoloCardView: View {
 
     /// Overall contour-light strength. 0.65x keeps the glow visible but restrained.
     private let contourGlowIntensity: Double = 0.65
+    /// Subtle prismatic color on the character only; independent from contour glow.
+    private let rainbowFoilIntensity: Float = 0.35
 
     private var activePointer: CGPoint {
         isInteracting ? pointer : CGPoint(x: 0.5, y: 0.5)
@@ -152,6 +154,14 @@ struct HoloCardView: View {
                 .resizable()
                 .scaledToFit()
                 .frame(width: size.width * 0.98, height: size.height * 0.88)
+                // Restrained rainbow foil: preserves the artwork and follows card tilt.
+                .colorEffect(
+                    ShaderLibrary.default.rainbowFoil(
+                        .float2(Float(size.width * 0.98), Float(size.height * 0.88)),
+                        .float2(Float(activePointer.x), Float(activePointer.y)),
+                        .float(rainbowFoilIntensity)
+                    )
+                )
                 // Keep only a soft silhouette halo on the character;
                 // the animated contour sweep is applied to the complete card below.
                 .shadow(color: .cyan.opacity(visualIsActive ? 0.62 : 0.42), radius: visualIsActive ? 20 : 15, x: 0, y: 2)
