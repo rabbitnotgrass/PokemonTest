@@ -156,9 +156,10 @@ struct HoloCardView: View {
                         .float(visualIsActive ? 1 : 0)
                     )
                 )
-                .shadow(color: .cyan.opacity(visualIsActive ? 0.34 : 0.20), radius: visualIsActive ? 16 : 12, x: 0, y: 4)
-                .shadow(color: .purple.opacity(visualIsActive ? 0.24 : 0.12), radius: visualIsActive ? 20 : 14, x: 6, y: 9)
-                .shadow(color: .white.opacity(visualIsActive ? 0.10 : 0.04), radius: 5, x: 0, y: -2)
+                // Strong alpha-based rim glow around the character silhouette.
+                .shadow(color: .cyan.opacity(visualIsActive ? 0.62 : 0.42), radius: visualIsActive ? 20 : 15, x: 0, y: 2)
+                .shadow(color: .purple.opacity(visualIsActive ? 0.48 : 0.30), radius: visualIsActive ? 25 : 19, x: 5, y: 8)
+                .shadow(color: .pink.opacity(visualIsActive ? 0.30 : 0.18), radius: 10, x: -3, y: -2)
 
         }
         .offset(
