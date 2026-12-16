@@ -43,6 +43,16 @@ struct HoloCardView: View {
                 edgeGlint
                     .allowsHitTesting(false)
             }
+            // A restrained contour pass follows the tilt direction and catches
+            // the card artwork's structural/highlight edges, not just the subject.
+            .layerEffect(
+                ShaderLibrary.default.contourGlow(
+                    .float2(SIMD2<Float>(Float(activePointer.x), Float(activePointer.y))),
+                    .float2(SIMD2<Float>(Float(size.width), Float(size.height))),
+                    .float(0.65)
+                ),
+                maxSampleOffset: CGSize(width: 1.5, height: 1.5)
+            )
             .clipShape(RoundedRectangle(cornerRadius: 25, style: .continuous))
             .overlay {
                 RoundedRectangle(cornerRadius: 25, style: .continuous)
@@ -140,12 +150,8 @@ struct HoloCardView: View {
                 .resizable()
                 .scaledToFit()
                 .frame(width: size.width * 0.98, height: size.height * 0.88)
-                // Detect internal illustration contours and add a restrained neon emission.
-                .layerEffect(
-                    ShaderLibrary.default.neonLineGlow(),
-                    maxSampleOffset: CGSize(width: 6, height: 6)
-                )
-                // Keep a separate soft glow around the outer silhouette.
+                // Keep only a soft silhouette halo on the character;
+                // the animated contour sweep is applied to the complete card below.
                 .shadow(color: .cyan.opacity(visualIsActive ? 0.62 : 0.42), radius: visualIsActive ? 20 : 15, x: 0, y: 2)
                 .shadow(color: .purple.opacity(visualIsActive ? 0.48 : 0.30), radius: visualIsActive ? 25 : 19, x: 5, y: 8)
                 .shadow(color: .pink.opacity(visualIsActive ? 0.30 : 0.18), radius: 10, x: -3, y: -2)
