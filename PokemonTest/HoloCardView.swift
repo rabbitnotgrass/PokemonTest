@@ -1,7 +1,6 @@
 import SwiftUI
 
-/// Interactive 2.5D trading card prototype.
-/// Supply separate background and subject artwork to increase the parallax depth.
+/// Interactive 2.5D trading card using artwork from the asset catalog.
 struct HoloCardView: View {
     @State private var pointer = CGPoint(x: 0.5, y: 0.5)
     @State private var isInteracting = false
@@ -79,70 +78,38 @@ struct HoloCardView: View {
     }
 
     private var cardBase: some View {
-        ZStack {
-            LinearGradient(
-                colors: [
-                    Color(red: 0.10, green: 0.15, blue: 0.30),
-                    Color(red: 0.13, green: 0.08, blue: 0.26),
-                    Color(red: 0.035, green: 0.09, blue: 0.17)
-                ],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            )
-
-            RadialGradient(
-                colors: [.cyan.opacity(0.32), .clear],
-                center: UnitPoint(x: 0.48, y: 0.43),
-                startRadius: 2,
-                endRadius: 230
-            )
-
-            RadialGradient(
-                colors: [.pink.opacity(0.25), .clear],
-                center: UnitPoint(x: 0.88, y: 0.72),
-                startRadius: 1,
-                endRadius: 190
-            )
-        }
+        LinearGradient(
+            colors: [
+                Color(red: 0.10, green: 0.15, blue: 0.30),
+                Color(red: 0.13, green: 0.08, blue: 0.26),
+                Color(red: 0.035, green: 0.09, blue: 0.17)
+            ],
+            startPoint: .topLeading,
+            endPoint: .bottomTrailing
+        )
     }
 
     private func backgroundArtwork(in size: CGSize) -> some View {
-        ZStack {
-            // Distant nebula and star field move more slowly than the foreground.
-            Circle()
-                .fill(
-                    RadialGradient(colors: [.blue.opacity(0.55), .purple.opacity(0.15), .clear], center: .center, startRadius: 2, endRadius: 145)
-                )
-                .frame(width: size.width * 0.9, height: size.width * 0.9)
-                .offset(x: -size.width * 0.12, y: -size.height * 0.08)
-
-            ForEach(0..<34, id: \.self) { index in
-                Circle()
-                    .fill(.white.opacity(index.isMultiple(of: 4) ? 0.9 : 0.42))
-                    .frame(width: index.isMultiple(of: 5) ? 2.5 : 1.2)
-                    .position(
-                        x: CGFloat((index * 47 + 19) % 307) / 307 * size.width,
-                        y: CGFloat((index * 71 + 31) % 467) / 467 * size.height
-                    )
-            }
-
-            Ellipse()
-                .stroke(.cyan.opacity(0.28), lineWidth: 1)
-                .frame(width: size.width * 0.82, height: size.height * 0.32)
-                .rotationEffect(.degrees(-28))
-                .offset(y: size.height * 0.02)
-        }
-        .offset(
-            x: isInteracting ? (0.5 - pointer.x) * 13 : 0,
-            y: isInteracting ? (0.5 - pointer.y) * 10 : 0
-        )
+        Image("CardBackground")
+            .resizable()
+            .scaledToFill()
+            .frame(width: size.width, height: size.height)
+            .clipped()
+            .scaleEffect(1.045)
+            .offset(
+                x: isInteracting ? (0.5 - pointer.x) * 15 : 0,
+                y: isInteracting ? (0.5 - pointer.y) * 12 : 0
+            )
     }
 
     private func decorativeRings(in size: CGSize) -> some View {
         ZStack {
             Circle()
                 .stroke(
-                    AngularGradient(colors: [.cyan.opacity(0.05), .cyan.opacity(0.7), .purple.opacity(0.5), .pink.opacity(0.1), .cyan.opacity(0.05)], center: .center),
+                    AngularGradient(
+                        colors: [.cyan.opacity(0.05), .cyan.opacity(0.7), .purple.opacity(0.5), .pink.opacity(0.1), .cyan.opacity(0.05)],
+                        center: .center
+                    ),
                     lineWidth: 2
                 )
                 .frame(width: size.width * 0.78)
@@ -153,51 +120,25 @@ struct HoloCardView: View {
                 .frame(width: size.width * 0.9)
                 .offset(x: size.width * 0.08, y: size.height * 0.03)
         }
+        .blendMode(.screen)
         .offset(
-            x: isInteracting ? (0.5 - pointer.x) * 22 : 0,
-            y: isInteracting ? (0.5 - pointer.y) * 17 : 0
+            x: isInteracting ? (0.5 - pointer.x) * 20 : 0,
+            y: isInteracting ? (0.5 - pointer.y) * 15 : 0
         )
     }
 
     private func foregroundCreature(in size: CGSize) -> some View {
-        ZStack {
-            // Original placeholder creature artwork. Replace with a transparent PNG
-            // or layered character render for a real card-specific parallax cutout.
-            Circle()
-                .fill(
-                    RadialGradient(
-                        colors: [.white.opacity(0.95), .cyan.opacity(0.8), .purple.opacity(0.18), .clear],
-                        center: .center,
-                        startRadius: 3,
-                        endRadius: size.width * 0.31
-                    )
-                )
-                .frame(width: size.width * 0.72, height: size.width * 0.72)
-                .blur(radius: 3)
-
-            Image(systemName: "pawprint.fill")
-                .font(.system(size: size.width * 0.39, weight: .regular))
-                .symbolRenderingMode(.palette)
-                .foregroundStyle(.white, .cyan.opacity(0.8))
-                .shadow(color: .cyan.opacity(0.9), radius: 18)
-                .shadow(color: .purple.opacity(0.7), radius: 28, x: 8, y: 10)
-
-            Image(systemName: "sparkle")
-                .font(.system(size: 31, weight: .light))
-                .foregroundStyle(.white)
-                .offset(x: size.width * 0.25, y: -size.height * 0.12)
-
-            Image(systemName: "sparkle")
-                .font(.system(size: 17, weight: .light))
-                .foregroundStyle(.cyan)
-                .offset(x: -size.width * 0.25, y: size.height * 0.08)
-        }
-        .offset(
-            x: isInteracting ? (pointer.x - 0.5) * 34 : 0,
-            y: isInteracting ? (pointer.y - 0.5) * 28 : 0
-        )
-        .scaleEffect(isInteracting ? 1.035 : 1)
-        .shadow(color: .black.opacity(0.22), radius: 12, x: 0, y: 13)
+        Image("CardSubject")
+            .resizable()
+            .scaledToFit()
+            .frame(width: size.width * 0.98, height: size.height * 0.88)
+            .shadow(color: .cyan.opacity(0.42), radius: 18, x: 0, y: 5)
+            .shadow(color: .purple.opacity(0.35), radius: 24, x: 8, y: 12)
+            .offset(
+                x: isInteracting ? (pointer.x - 0.5) * 36 : 0,
+                y: (size.height * 0.015) + (isInteracting ? (pointer.y - 0.5) * 30 : 0)
+            )
+            .scaleEffect(isInteracting ? 1.035 : 1)
     }
 
     private var cardText: some View {
@@ -207,8 +148,8 @@ struct HoloCardView: View {
                     Text("CELESTIAL SERIES")
                         .font(.system(size: 8, weight: .black))
                         .tracking(2)
-                        .foregroundStyle(.white.opacity(0.58))
-                    Text("ASTRAL FOX")
+                        .foregroundStyle(.white.opacity(0.72))
+                    Text("ARCANE SPARK")
                         .font(.system(size: 19, weight: .black, design: .rounded))
                         .tracking(0.4)
                         .foregroundStyle(.white)
@@ -220,7 +161,10 @@ struct HoloCardView: View {
                     .foregroundStyle(.white)
                     .padding(.horizontal, 10)
                     .padding(.vertical, 5)
-                    .background(LinearGradient(colors: [.cyan.opacity(0.7), .purple.opacity(0.7)], startPoint: .topLeading, endPoint: .bottomTrailing), in: Capsule())
+                    .background(
+                        LinearGradient(colors: [.cyan.opacity(0.7), .purple.opacity(0.7)], startPoint: .topLeading, endPoint: .bottomTrailing),
+                        in: Capsule()
+                    )
                     .overlay(Capsule().stroke(.white.opacity(0.7), lineWidth: 0.7))
             }
 
@@ -229,45 +173,45 @@ struct HoloCardView: View {
             HStack {
                 Label("PS 180", systemImage: "heart.fill")
                     .font(.system(size: 10, weight: .bold))
-                    .foregroundStyle(.white.opacity(0.82))
+                    .foregroundStyle(.white.opacity(0.9))
                 Spacer()
                 Text("NO. 001")
                     .font(.system(size: 8, weight: .bold, design: .monospaced))
                     .tracking(1.5)
-                    .foregroundStyle(.white.opacity(0.48))
+                    .foregroundStyle(.white.opacity(0.72))
             }
 
             Spacer()
 
             VStack(alignment: .leading, spacing: 7) {
                 Rectangle()
-                    .fill(LinearGradient(colors: [.clear, .white.opacity(0.65), .clear], startPoint: .leading, endPoint: .trailing))
+                    .fill(LinearGradient(colors: [.clear, .white.opacity(0.75), .clear], startPoint: .leading, endPoint: .trailing))
                     .frame(height: 0.7)
 
                 HStack(spacing: 7) {
-                    Image(systemName: "moon.stars.fill")
-                    Text("LUNAR FLASH")
+                    Image(systemName: "bolt.fill")
+                    Text("CRYSTAL SURGE")
                         .tracking(1.4)
                     Spacer()
                     Text("120")
                         .fontWeight(.black)
                 }
                 .font(.system(size: 10, weight: .bold))
-                .foregroundStyle(.white.opacity(0.9))
+                .foregroundStyle(.white)
 
-                Text("A mysterious light gathers around this rare celestial creature.")
+                Text("Ancient energy awakens within the luminous crystal core.")
                     .font(.system(size: 8, weight: .medium))
-                    .foregroundStyle(.white.opacity(0.58))
+                    .foregroundStyle(.white.opacity(0.78))
                     .lineLimit(2)
 
                 HStack {
                     Text("ILLUSTRATION RARE")
                     Spacer()
-                    Text("© HOLO LAB · DEMO ART")
+                    Text("HOLO LAB · ORIGINAL")
                 }
                 .font(.system(size: 6, weight: .bold))
                 .tracking(1)
-                .foregroundStyle(.white.opacity(0.36))
+                .foregroundStyle(.white.opacity(0.62))
                 .padding(.top, 5)
             }
         }
