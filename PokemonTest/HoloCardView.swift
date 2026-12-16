@@ -172,128 +172,14 @@ struct HoloCardView: View {
         .scaleEffect(visualIsActive ? 1.045 : 1)
     }
 
+    /// Transparent PNG frame aligned to the full card, composited above the character.
     private func subjectFrame(in size: CGSize) -> some View {
-        // Opaque frame rails sit in front of the character. The center is not
-        // filled or tinted, so the original CardSubject pixels show unchanged.
-        let frameWidth = size.width * 0.90
-        let frameHeight = size.height * 0.74
-
-        return ZStack {
-            // Dark metal body: a thick stroke, not a translucent glass panel.
-            RoundedRectangle(cornerRadius: 23, style: .continuous)
-                .stroke(Color(red: 0.10, green: 0.13, blue: 0.22), lineWidth: 9)
-                .frame(width: frameWidth, height: frameHeight)
-
-            // Solid metallic color on the rail only. The hollow center remains untouched.
-            RoundedRectangle(cornerRadius: 23, style: .continuous)
-                .stroke(
-                    LinearGradient(
-                        stops: [
-                            .init(color: Color(red: 0.94, green: 0.98, blue: 1.0), location: 0),
-                            .init(color: Color(red: 0.30, green: 0.83, blue: 0.96), location: 0.24),
-                            .init(color: Color(red: 0.53, green: 0.48, blue: 0.82), location: 0.52),
-                            .init(color: Color(red: 0.85, green: 0.58, blue: 0.98), location: 0.78),
-                            .init(color: Color(red: 0.96, green: 0.98, blue: 1.0), location: 1)
-                        ],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    ),
-                    lineWidth: 5
-                )
-                .frame(width: frameWidth, height: frameHeight)
-
-            // A narrow highlight is confined to the inner edge of the metal rail.
-            RoundedRectangle(cornerRadius: 19, style: .continuous)
-                .stroke(.white.opacity(0.78), lineWidth: 0.9)
-                .frame(width: frameWidth - 8, height: frameHeight - 8)
-
-            // Corner armor overlaps the artwork slightly, making the frame read
-            // as a foreground object rather than a glass sheet over the subject.
-            VStack {
-                HStack {
-                    frameCornerMark
-                    Spacer()
-                    frameCornerMark.rotationEffect(.degrees(90))
-                }
-                Spacer()
-                HStack {
-                    frameCornerMark.rotationEffect(.degrees(-90))
-                    Spacer()
-                    frameCornerMark.rotationEffect(.degrees(180))
-                }
-            }
-            .frame(width: frameWidth - 17, height: frameHeight - 17)
-
-            HStack {
-                frameStud
-                Spacer()
-                frameStud
-            }
-            .frame(width: frameWidth - 8)
-            .offset(y: -frameHeight * 0.24)
-
-            HStack {
-                frameCrystal
-                Spacer()
-                frameCrystal
-            }
-            .frame(width: frameWidth - 14)
-            .offset(y: frameHeight / 2 - 1)
-        }
-        .frame(width: size.width, height: size.height)
-        .allowsHitTesting(false)
-    }
-
-    private var frameCornerMark: some View {
-        ZStack(alignment: .topLeading) {
-            RoundedRectangle(cornerRadius: 1)
-                .fill(.white.opacity(0.88))
-                .frame(width: 17, height: 2)
-            RoundedRectangle(cornerRadius: 1)
-                .fill(.white.opacity(0.88))
-                .frame(width: 2, height: 17)
-            RoundedRectangle(cornerRadius: 1)
-                .fill(.cyan.opacity(0.9))
-                .frame(width: 7, height: 2)
-                .offset(x: 3, y: 4)
-        }
-        .frame(width: 17, height: 17)
-        .shadow(color: .cyan.opacity(0.28), radius: 3)
-    }
-
-    private var frameStud: some View {
-        Circle()
-            .fill(
-                RadialGradient(
-                    colors: [.white.opacity(0.95), .cyan.opacity(0.72), .purple.opacity(0.38)],
-                    center: .center,
-                    startRadius: 0,
-                    endRadius: 4
-                )
-            )
-            .frame(width: 5, height: 5)
-            .overlay(Circle().stroke(.white.opacity(0.72), lineWidth: 0.55))
-            .shadow(color: .cyan.opacity(0.35), radius: 3)
-    }
-
-    private var frameCrystal: some View {
-        RoundedRectangle(cornerRadius: 1)
-            .fill(
-                LinearGradient(
-                    colors: [.white.opacity(0.95), .cyan.opacity(0.88), .purple.opacity(0.72)],
-                    startPoint: .topLeading,
-                    endPoint: .bottomTrailing
-                )
-            )
-            .frame(width: 8, height: 8)
-            .rotationEffect(.degrees(45))
-            .overlay {
-                RoundedRectangle(cornerRadius: 0.5)
-                    .stroke(.white.opacity(0.8), lineWidth: 0.55)
-                    .frame(width: 8, height: 8)
-                    .rotationEffect(.degrees(45))
-            }
-            .shadow(color: .cyan.opacity(0.32), radius: 4)
+        Image("CardFrame")
+            .resizable()
+            .scaledToFill()
+            .frame(width: size.width, height: size.height)
+            .clipped()
+            .allowsHitTesting(false)
     }
 
     private var cardText: some View {
