@@ -139,28 +139,108 @@ struct HoloCardView: View {
     }
 
     private func foregroundCreature(in size: CGSize) -> some View {
-        Image("CardSubject")
-            .resizable()
-            .scaledToFit()
-            .frame(width: size.width * 0.98, height: size.height * 0.88)
-            .colorEffect(
-                ShaderLibrary.default.holoFoil(
-                    .float(Float(size.width * 0.98)),
-                    .float(Float(size.height * 0.88)),
-                    .float(Float(activePointer.x)),
-                    .float(Float(activePointer.y)),
-                    .float(shimmerPhase),
-                    .float(visualIsActive ? 1 : 0)
+        ZStack {
+            Image("CardSubject")
+                .resizable()
+                .scaledToFit()
+                .frame(width: size.width * 0.98, height: size.height * 0.88)
+                .colorEffect(
+                    ShaderLibrary.default.holoFoil(
+                        .float(Float(size.width * 0.98)),
+                        .float(Float(size.height * 0.88)),
+                        .float(Float(activePointer.x)),
+                        .float(Float(activePointer.y)),
+                        .float(shimmerPhase),
+                        .float(visualIsActive ? 1 : 0)
+                    )
                 )
-            )
-            .shadow(color: .cyan.opacity(visualIsActive ? 0.34 : 0.20), radius: visualIsActive ? 16 : 12, x: 0, y: 4)
-            .shadow(color: .purple.opacity(visualIsActive ? 0.24 : 0.12), radius: visualIsActive ? 20 : 14, x: 6, y: 9)
-            .shadow(color: .white.opacity(visualIsActive ? 0.10 : 0.04), radius: 5, x: 0, y: -2)
-            .offset(
-                x: visualIsActive ? (activePointer.x - 0.5) * 54 : 0,
-                y: (size.height * 0.015) + (visualIsActive ? (activePointer.y - 0.5) * 44 : 0)
-            )
-            .scaleEffect(visualIsActive ? 1.045 : 1)
+                .shadow(color: .cyan.opacity(visualIsActive ? 0.34 : 0.20), radius: visualIsActive ? 16 : 12, x: 0, y: 4)
+                .shadow(color: .purple.opacity(visualIsActive ? 0.24 : 0.12), radius: visualIsActive ? 20 : 14, x: 6, y: 9)
+                .shadow(color: .white.opacity(visualIsActive ? 0.10 : 0.04), radius: 5, x: 0, y: -2)
+
+            // A separate transparent-looking frame layer sits above the character.
+            // It shares the character's movement, but receives no holographic shader.
+            subjectFrame(in: size)
+                .allowsHitTesting(false)
+        }
+        .offset(
+            x: visualIsActive ? (activePointer.x - 0.5) * 54 : 0,
+            y: (size.height * 0.015) + (visualIsActive ? (activePointer.y - 0.5) * 44 : 0)
+        )
+        .scaleEffect(visualIsActive ? 1.045 : 1)
+    }
+
+    private func subjectFrame(in size: CGSize) -> some View {
+        let frameWidth = size.width * 0.82
+        let frameHeight = size.height * 0.64
+
+        return ZStack {
+            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                .stroke(
+                    LinearGradient(
+                        colors: [
+                            .white.opacity(0.82),
+                            .cyan.opacity(0.78),
+                            .white.opacity(0.30),
+                            .purple.opacity(0.72),
+                            .white.opacity(0.78)
+                        ],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    ),
+                    lineWidth: 1.8
+                )
+                .shadow(color: .cyan.opacity(0.22), radius: 7)
+                .frame(width: frameWidth, height: frameHeight)
+
+            RoundedRectangle(cornerRadius: 15, style: .continuous)
+                .stroke(.white.opacity(0.24), lineWidth: 0.65)
+                .frame(width: frameWidth - 7, height: frameHeight - 7)
+
+            // Small metallic details make it read as a physical picture frame.
+            HStack(spacing: 0) {
+                frameCorner
+                Spacer()
+                frameCorner
+                    .rotationEffect(.degrees(90))
+            }
+            .frame(width: frameWidth - 12)
+            .frame(height: frameHeight - 12)
+
+            HStack {
+                frameCorner
+                    .rotationEffect(.degrees(-90))
+                Spacer()
+                frameCorner
+                    .rotationEffect(.degrees(180))
+            }
+            .frame(width: frameWidth - 12)
+            .frame(height: frameHeight - 12)
+
+            RoundedRectangle(cornerRadius: 1)
+                .fill(LinearGradient(colors: [.white.opacity(0.9), .cyan.opacity(0.8)], startPoint: .top, endPoint: .bottom))
+                .frame(width: 7, height: 7)
+                .rotationEffect(.degrees(45))
+                .offset(y: -frameHeight / 2)
+
+            RoundedRectangle(cornerRadius: 1)
+                .fill(LinearGradient(colors: [.purple.opacity(0.8), .white.opacity(0.9)], startPoint: .top, endPoint: .bottom))
+                .frame(width: 7, height: 7)
+                .rotationEffect(.degrees(45))
+                .offset(y: frameHeight / 2)
+        }
+        .frame(width: size.width, height: size.height)
+    }
+
+    private var frameCorner: some View {
+        RoundedRectangle(cornerRadius: 1)
+            .fill(.white.opacity(0.72))
+            .frame(width: 9, height: 2)
+            .overlay(alignment: .leading) {
+                RoundedRectangle(cornerRadius: 1)
+                    .fill(.white.opacity(0.72))
+                    .frame(width: 2, height: 9)
+            }
     }
 
     private var cardText: some View {
