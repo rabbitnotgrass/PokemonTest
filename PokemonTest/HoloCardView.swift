@@ -4,8 +4,7 @@ import SwiftUI
 struct HoloCardView: View {
     @State private var pointer = CGPoint(x: 0.5, y: 0.5)
     @State private var isInteracting = false
-    @State private var shimmerPhase: Float = 0
-    
+     
 
     private var activePointer: CGPoint {
         isInteracting ? pointer : CGPoint(x: 0.5, y: 0.5)
@@ -81,11 +80,6 @@ struct HoloCardView: View {
                         }
                     }
             )
-            .onAppear {
-                withAnimation(.linear(duration: 8).repeatForever(autoreverses: false)) {
-                    shimmerPhase = 1
-                }
-            }
         }
         .accessibilityLabel("Interactive holographic trading card. Drag to tilt.")
     }
@@ -146,17 +140,7 @@ struct HoloCardView: View {
                 .resizable()
                 .scaledToFit()
                 .frame(width: size.width * 0.98, height: size.height * 0.88)
-                .colorEffect(
-                    ShaderLibrary.default.holoFoil(
-                        .float(Float(size.width * 0.98)),
-                        .float(Float(size.height * 0.88)),
-                        .float(Float(activePointer.x)),
-                        .float(Float(activePointer.y)),
-                        .float(shimmerPhase),
-                        .float(visualIsActive ? 1 : 0)
-                    )
-                )
-                // Strong alpha-based rim glow around the character silhouette.
+                 // Strong alpha-based rim glow around the character silhouette.
                 .shadow(color: .cyan.opacity(visualIsActive ? 0.62 : 0.42), radius: visualIsActive ? 20 : 15, x: 0, y: 2)
                 .shadow(color: .purple.opacity(visualIsActive ? 0.48 : 0.30), radius: visualIsActive ? 25 : 19, x: 5, y: 8)
                 .shadow(color: .pink.opacity(visualIsActive ? 0.30 : 0.18), radius: 10, x: -3, y: -2)
