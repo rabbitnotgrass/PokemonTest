@@ -25,7 +25,7 @@ using namespace metal;
     // Prismatic spectrum.
     float hue = fract(sweep * 1.35 + 0.08);
     float h = hue * 6.0;
-    float c = 0.82;
+    float c = 0.58;
     float x = c * (1.0 - abs(fmod(h, 2.0) - 1.0));
     float3 rainbow;
     if (h < 1.0) rainbow = float3(c, x, 0.0);
@@ -36,27 +36,27 @@ using namespace metal;
     else rainbow = float3(c, 0.0, x);
 
     // Narrow interference bands resemble a physical diffraction foil.
-    float bandWave = sin((sweep * 34.0) + sin(uv.y * 8.0 + phase * 6.28318) * 1.8);
-    float bands = pow(0.5 + 0.5 * bandWave, 3.0);
-    float fineLines = 0.5 + 0.5 * sin((uv.x * 155.0 - uv.y * 92.0) + phase * 5.0);
+    float bandWave = sin((sweep * 22.0) + sin(uv.y * 5.0 + phase * 6.28318) * 1.0);
+    float bands = pow(0.5 + 0.5 * bandWave, 4.0);
+    float fineLines = 0.5 + 0.5 * sin((uv.x * 92.0 - uv.y * 54.0) + phase * 3.0);
 
     // Specular highlight follows the touch point and stretches along a diagonal.
     float2 delta = uv - pointer;
     float2 axis = float2(delta.x * 0.78 + delta.y * 0.42,
                          -delta.x * 0.42 + delta.y * 0.78);
-    float hotspot = exp(-dot(axis * float2(3.2, 1.65), axis * float2(3.2, 1.65)));
-    float streak = exp(-abs(axis.y + 0.12) * (interacting > 0.5 ? 15.0 : 9.0));
+    float hotspot = exp(-dot(axis * float2(4.4, 2.3), axis * float2(4.4, 2.3)));
+    float streak = exp(-abs(axis.y + 0.12) * (interacting > 0.5 ? 20.0 : 14.0));
 
     float shimmer = 0.5 + 0.5 * sin((uv.x * 17.0 + uv.y * 23.0) + phase * 6.28318);
-    float intensity = interacting > 0.5 ? 1.0 : 0.72;
+    float intensity = interacting > 0.5 ? 0.78 : 0.42;
 
-    float3 foil = rainbow * (0.34 + bands * 0.42 + fineLines * 0.08);
-    foil += float3(1.0, 0.96, 0.88) * (hotspot * 0.78 + streak * 0.22);
-    foil += rainbow * shimmer * 0.10;
+    float3 foil = rainbow * (0.16 + bands * 0.22 + fineLines * 0.035);
+    foil += float3(1.0, 0.98, 0.94) * (hotspot * 0.38 + streak * 0.08);
+    foil += rainbow * shimmer * 0.045;
 
-    float alpha = (0.13 + bands * 0.17 + hotspot * 0.42 + streak * 0.12)
+    float alpha = (0.055 + bands * 0.075 + hotspot * 0.20 + streak * 0.045)
         * intensity;
-    alpha = clamp(alpha, 0.0, 0.88);
+    alpha = clamp(alpha, 0.0, 0.38);
 
     return half4(half3(foil), half(alpha));
 }
