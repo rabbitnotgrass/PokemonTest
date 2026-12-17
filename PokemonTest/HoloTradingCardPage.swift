@@ -1,5 +1,8 @@
 import SwiftUI
 import UIKit
+import AVFoundation
+import CoreImage
+import CoreVideo
 
 private enum FoilStyle: String, CaseIterable, Identifiable {
     case smooth = "Smooth", hairline = "Hairline", pillar = "Pillar beams", crosshatch = "Crosshatch"
@@ -25,6 +28,10 @@ struct HoloTradingCardPage: View {
     @State private var autoAngle = 0.0
     @State private var exportImage: UIImage?
     @State private var showShare = false
+    @State private var isExportingMovie = false
+    @State private var movieShareURL: URL?
+    @State private var showMovieShare = false
+    @State private var shaderTimeOverride: Float? = nil
 
     var body: some View {
         GeometryReader { geo in
@@ -42,27 +49,23 @@ struct HoloTradingCardPage: View {
                         stylePanel
                         maskPanel
                         parameterPanel
-                        HStack(spacing: 10) {
+                        HStack(spacing: 8) {
                             Button(action: exportPNG) {
-                                Label("EXPORT PNG", systemImage: "square.and.arrow.up")
-                                    .font(.system(size: 10, weight: .black)).tracking(0.8)
-                                    .frame(maxWidth: .infinity).padding(.vertical, 14)
-                                    .background(.cyan.opacity(0.17), in: RoundedRectangle(cornerRadius: 12))
-                                    .overlay(RoundedRectangle(cornerRadius: 12).stroke(.cyan.opacity(0.42), lineWidth: 1))
+                                Label("PNG", systemImage: "square.and.arrow.up")
+                                    .font(.system(size: 9, weight: .black))
+                                    .frame(maxWidth: .infinity).padding(.vertical, 13)
+                                    .background(.cyan.opacity(0.17), in: RoundedRectangle(cornerRadius: 11))
                             }
+                            Button { Task { await exportMovie() } } label: {
+                                Label(isExportingMovie ? "RENDERING" : "VIDEO", systemImage: "video")
+                                    .font(.system(size: 9, weight: .black))
+                                    .frame(maxWidth: .infinity).padding(.vertical, 13)
+                                    .background(.purple.opacity(0.18), in: RoundedRectangle(cornerRadius: 11))
+                            }.disabled(isExportingMovie)
                             Button { autoRotate.toggle() } label: {
-                                Label(autoRotate ? "AUTO ON" : "AUTO", systemImage: "gyroscope")
-                                    .font(.system(size: 9, weight: .bold))
-                                    .padding(.horizontal, 13).padding(.vertical, 14)
-                                    .background(autoRotate ? .cyan.opacity(0.18) : .white.opacity(0.06), in: RoundedRectangle(cornerRadius: 12))
-                            }
-                            Button {
-                                intensity = 0.72; scale = 1; relief = 0.48
-                                style = .smooth; mask = .full; autoRotate = false
-                            } label: {
-                                Image(systemName: "arrow.counterclockwise")
-                                    .frame(width: 44, height: 42)
-                                    .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 12))
+                                Image(systemName: "gyroscope")
+                                    .frame(width: 42, height: 40)
+                                    .background(autoRotate ? .cyan.opacity(0.18) : .white.opacity(0.06), in: RoundedRectangle(cornerRadius: 11))
                             }
                         }
                         .buttonStyle(.plain).tint(.white)
@@ -78,6 +81,9 @@ struct HoloTradingCardPage: View {
         .preferredColorScheme(.dark)
         .sheet(isPresented: $showShare) {
             if let exportImage { ShareSheet(items: [exportImage]).ignoresSafeArea() }
+        }
+        .sheet(isPresented: $showMovieShare) {
+            if let movieShareURL { ShareSheet(items: [movieShareURL]).ignoresSafeArea() }
         }
         .onChange(of: autoRotate) { _, enabled in
             if enabled {
@@ -178,7 +184,7 @@ struct HoloTradingCardPage: View {
                     .float2(Float(pointer.x), Float(pointer.y)),
                     .float(style.index), .float(Float(intensity)),
                     .float(Float(scale)), .float(Float(relief)),
-                    .float(Float(timeline.date.timeIntervalSinceReferenceDate))
+                    .float(shaderTimeOverride ?? Float(timeline.date.timeIntervalSinceReferenceDate))
                 ))
                 .opacity(0.92)
                 .mask {
@@ -300,6 +306,82 @@ struct HoloTradingCardPage: View {
             .environment(\.colorScheme, .dark))
         renderer.scale = 1
         if let image = renderer.uiImage { exportImage = image; showShare = true }
+    }
+
+    @MainActor
+    private func exportMovie() async {
+        guard !isExportingMovie else { return }
+        isExportingMovie = true
+        let savedBack = back
+        let savedPointer = pointer
+        let savedTime = shaderTimeOverride
+        let savedAuto = autoRotate
+        autoRotate = false
+        back = false
+        let output = FileManager.default.temporaryDirectory
+            .appendingPathComponent("HoloCard-\(UUID().uuidString).mov")
+        do {
+            let width = 900, height = 1287
+            let fps: Int32 = 30
+            let writer = try AVAssetWriter(outputURL: output, fileType: .mov)
+            let input = AVAssetWriterInput(mediaType: .video, outputSettings: [
+                AVVideoCodecKey: AVVideoCodecType.h264,
+                AVVideoWidthKey: width,
+                AVVideoHeightKey: height
+            ])
+            input.expectsMediaDataInRealTime = false
+            let adaptor = AVAssetWriterInputPixelBufferAdaptor(assetWriterInput: input, sourcePixelBufferAttributes: [
+                kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA,
+                kCVPixelBufferWidthKey as String: width,
+                kCVPixelBufferHeightKey as String: height,
+                kCVPixelBufferCGImageCompatibilityKey as String: true,
+                kCVPixelBufferCGBitmapContextCompatibilityKey as String: true
+            ])
+            guard writer.canAdd(input) else { throw NSError(domain: "HoloExport", code: 1) }
+            writer.add(input)
+            guard writer.startWriting() else { throw writer.error ?? NSError(domain: "HoloExport", code: 2) }
+            writer.startSession(atSourceTime: .zero)
+            let ciContext = CIContext()
+
+            for frame in 0..<90 {
+                while !input.isReadyForMoreMediaData { try await Task.sleep(for: .milliseconds(5)) }
+                let t = Double(frame) / 90.0
+                pointer = CGPoint(x: 0.5 + 0.34 * sin(t * .pi * 2),
+                                  y: 0.5 + 0.28 * cos(t * .pi * 2))
+                shaderTimeOverride = Float(t * 3.0)
+                let renderer = ImageRenderer(content:
+                    cardFace(width: CGFloat(width), height: CGFloat(height))
+                        .frame(width: CGFloat(width), height: CGFloat(height))
+                        .environment(\.colorScheme, .dark)
+                )
+                renderer.scale = 1
+                guard let cgImage = renderer.cgImage, let pool = adaptor.pixelBufferPool else {
+                    throw NSError(domain: "HoloExport", code: 3)
+                }
+                var candidate: CVPixelBuffer?
+                CVPixelBufferPoolCreatePixelBuffer(kCFAllocatorDefault, pool, &candidate)
+                guard let buffer = candidate else { throw NSError(domain: "HoloExport", code: 4) }
+                ciContext.render(CIImage(cgImage: cgImage), to: buffer)
+                let pts = CMTime(value: Int64(frame), timescale: fps)
+                guard adaptor.append(buffer, withPresentationTime: pts) else {
+                    throw writer.error ?? NSError(domain: "HoloExport", code: 5)
+                }
+            }
+            input.markAsFinished()
+            await withCheckedContinuation { continuation in
+                writer.finishWriting { continuation.resume() }
+            }
+            guard writer.status == .completed else { throw writer.error ?? NSError(domain: "HoloExport", code: 6) }
+            movieShareURL = output
+            showMovieShare = true
+        } catch {
+            print("Holo movie export failed: \(error.localizedDescription)")
+        }
+        back = savedBack
+        pointer = savedPointer
+        shaderTimeOverride = savedTime
+        autoRotate = savedAuto
+        isExportingMovie = false
     }
 }
 
