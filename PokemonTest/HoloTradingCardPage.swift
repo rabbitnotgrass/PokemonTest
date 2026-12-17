@@ -111,14 +111,14 @@ struct HoloTradingCardPage: View {
 
     private func card(width: CGFloat, height: CGFloat) -> some View {
         ZStack {
-            if isFront {
-                frontFace(width: width, height: height)
-                    .rotation3DEffect(.degrees(0), axis: (x: 0, y: 1, z: 0))
-                    .transition(.opacity)
-            } else {
-                backFace(width: width, height: height)
-                    .transition(.opacity)
-            }
+            // Two physical faces rotate around the card's vertical axis.
+            backFace(width: width, height: height)
+                .rotation3DEffect(.degrees(isFront ? 180 : 0), axis: (x: 0, y: 1, z: 0), perspective: 0.55)
+                .opacity(isFront ? 0 : 1)
+
+            frontFace(width: width, height: height)
+                .rotation3DEffect(.degrees(isFront ? 0 : -180), axis: (x: 0, y: 1, z: 0), perspective: 0.55)
+                .opacity(isFront ? 1 : 0)
         }
         .frame(width: width, height: height)
         .clipShape(RoundedRectangle(cornerRadius: 25, style: .continuous))
@@ -130,15 +130,13 @@ struct HoloTradingCardPage: View {
                     lineWidth: 1.4
                 )
         }
-        .rotation3DEffect(.degrees(isFront ? 0 : 0), axis: (x: 0, y: 1, z: 0))
         .overlay(alignment: .top) {
-            // Fine lenticular scan lines: a subtle optical texture, not a translucent pane.
             LenticularLines()
                 .clipShape(RoundedRectangle(cornerRadius: 25, style: .continuous))
                 .allowsHitTesting(false)
                 .opacity(isFront ? 0.22 : 0.08)
         }
-        .animation(.easeInOut(duration: 0.18), value: isFront)
+        .animation(.spring(response: 0.72, dampingFraction: 0.82), value: isFront)
     }
 
     // Layer 1: card back / reverse printing.
