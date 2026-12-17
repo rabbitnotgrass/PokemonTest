@@ -2,109 +2,70 @@
 #include <SwiftUI/SwiftUI.h>
 using namespace metal;
 
-// Detect visible luminance and color transitions in the composited card.
-// Sampling only one pixel around the current point keeps the effect lightweight.
-float contourEdge(SwiftUI::Layer layer, float2 p) {
-    constexpr float d = 1.0;
-    half4 c = layer.sample(p);
-    half4 l = layer.sample(p + float2(-d, 0.0));
-    half4 r = layer.sample(p + float2( d, 0.0));
-    half4 u = layer.sample(p + float2(0.0, -d));
-    half4 b = layer.sample(p + float2(0.0,  d));
-
-    float3 lc = float3(l.rgb) / max(float(l.a), 0.001);
-    float3 rc = float3(r.rgb) / max(float(r.a), 0.001);
-    float3 uc = float3(u.rgb) / max(float(u.a), 0.001);
-    float3 bc = float3(b.rgb) / max(float(b.a), 0.001);
-
-    float lumX = dot(rc - lc, float3(0.2126, 0.7152, 0.0722));
-    float lumY = dot(bc - uc, float3(0.2126, 0.7152, 0.0722));
-    float colorX = length(rc - lc);
-    float colorY = length(bc - uc);
-    float edgeStrength = max(length(float2(lumX, lumY)), 0.42 * length(float2(colorX, colorY)));
-
-    // Suppress tiny texture noise while retaining frame lines and clear artwork edges.
-    return smoothstep(0.12, 0.34, edgeStrength);
-}
-
-[[ stitchable ]] half4 contourGlow(
-    float2 position,
-    SwiftUI::Layer layer,
-    float2 pointer,
-    float2 cardSize,
-    float intensity
-) {
-    half4 source = layer.sample(position);
-    float2 size = max(cardSize, float2(1.0));
-    float2 uv = position / size;
-    float2 aim = clamp(pointer, float2(0.0), float2(1.0));
-
-    float edge = contourEdge(layer, position);
-
-    // The sweep axis responds to the user's tilt position. The narrow bright
-    // band travels across the card while a weaker contour glow remains visible.
-    float2 direction = normalize((aim - 0.5) * float2(1.0, -1.0) + float2(0.001, 0.001));
-    float projected = dot(uv - aim, direction);
-    float sweep = exp(-abs(projected) * 19.0);
-    float baseGlow = edge * 0.20;
-    float movingGlow = edge * sweep * 0.78;
-    float glow = clamp((baseGlow + movingGlow) * intensity, 0.0, 0.72);
-
-    float hue = clamp(uv.x * 0.55 + uv.y * 0.45 + sweep * 0.12, 0.0, 1.0);
-    float3 cyan = float3(0.20, 0.88, 1.0);
-    float3 violet = float3(0.66, 0.34, 1.0);
-    float3 tint = mix(cyan, violet, smoothstep(0.18, 0.92, hue));
-
-    float3 rgb = float3(source.rgb);
-    rgb += tint * glow * float(source.a);
-    rgb = clamp(rgb, 0.0, float(source.a));
-    return half4(half3(rgb), source.a);
-}
-
-
-// A clearly visible but still controlled prismatic foil pass for CardSubject.
-// The low-level rainbow tint remains across the artwork; a broader moving band
-// intensifies it as the user tilts the card. Transparent pixels stay untouched.
-[[ stitchable ]] half4 rainbowFoil(
-    float2 position,
-    half4 source,
-    float2 viewSize,
-    float2 pointer,
-    float intensity
+// Eight distinct procedural holographic materials, modulated by view angle.
+[[ stitchable ]] half4 holoFoil(
+    float2 position, half4 source, float2 viewSize, float2 pointer,
+    float pattern, float intensity, float textureScale, float relief, float time
 ) {
     float2 size = max(viewSize, float2(1.0));
-    float2 uv = clamp(position / size, float2(0.0), float2(1.0));
-    float2 aim = clamp(pointer, float2(0.0), float2(1.0));
+    float2 uv = position / size;
+    float2 tilt = (clamp(pointer, 0.0, 1.0) - 0.5) * 2.0;
+    float2 p = uv - 0.5;
+    float angle = atan2(p.y, p.x);
+    float phase = 0.0;
+    float grain = 0.0;
 
-    float2 tilt = aim - float2(0.5);
-    float2 axis = normalize(float2(0.72, 0.52) + tilt * float2(1.15, -1.15));
-    float projected = dot(uv, axis);
-    float sweepPosition = dot(aim, axis);
-
-    // Wider moving foil band, plus a subtle base iridescence over the subject.
-    float distanceToSweep = abs(projected - sweepPosition);
-    float band = 1.0 - smoothstep(0.06, 0.42, distanceToSweep);
-    float texture = 0.82 + 0.18 * sin((uv.x * 2.1 + uv.y * 1.6) * 6.2831);
-    float foil = clamp((0.13 + band * 0.72) * texture * intensity, 0.0, 0.78);
-
-    // Spectral gradient shifts with the tilt and the artwork's position.
-    float hue = fract(uv.x * 0.58 + uv.y * 0.42 + projected * 0.34 + aim.x * 0.18 - aim.y * 0.12);
-    float3 rainbow = 0.5 + 0.5 * cos(
-        6.2831853 * (hue + float3(0.00, 0.67, 0.33))
-    );
-
-    float alpha = float(source.a);
-    if (alpha <= 0.001) {
-        return source;
+    if (pattern < 0.5) {
+        phase = dot(uv, float2(0.78, 0.62)) * 15.0 + dot(tilt, float2(1.7, -1.3)) + time * 0.12;
+        grain = 0.5 + 0.5 * sin(phase);
+    } else if (pattern < 1.5) {
+        phase = (uv.x * 155.0 + uv.y * 9.0 + tilt.x * 18.0) * textureScale;
+        grain = pow(0.5 + 0.5 * cos(phase), 7.0);
+    } else if (pattern < 2.5) {
+        phase = (uv.x * 43.0 + tilt.x * 5.0 + sin(uv.y * 7.0) * 0.12) * textureScale;
+        grain = pow(0.5 + 0.5 * cos(phase), 5.0);
+    } else if (pattern < 3.5) {
+        float a = sin((uv.x + uv.y * 0.32 + tilt.x * 0.08) * 105.0 * textureScale);
+        float b = sin((uv.y - uv.x * 0.32 + tilt.y * 0.08) * 105.0 * textureScale);
+        grain = pow(abs(a * b), 1.8);
+        phase = (a + b) * 2.0 + time * 0.08;
+    } else if (pattern < 4.5) {
+        float2 cell = uv * (17.0 * textureScale);
+        float2 gv = fract(cell) - 0.5;
+        float2 id = floor(cell);
+        float seed = fract(sin(dot(id, float2(127.1, 311.7))) * 43758.5453);
+        float edge = abs(length(gv) - (0.22 + seed * 0.18));
+        grain = 1.0 - smoothstep(0.012, 0.055, edge);
+        phase = seed * 6.2831 + dot(tilt, float2(1.2, -0.8));
+    } else if (pattern < 5.5) {
+        float2 cell = uv * (68.0 * textureScale);
+        float2 id = floor(cell);
+        float2 local = fract(cell) - 0.5;
+        float seed = fract(sin(dot(id, float2(127.1, 311.7))) * 43758.5453);
+        float radius = 0.035 + seed * 0.12;
+        grain = (1.0 - smoothstep(radius, radius + 0.035, length(local))) * step(0.78, seed);
+        phase = seed * 6.2831 + time * (0.8 + seed);
+    } else if (pattern < 6.5) {
+        float2 focus = float2(0.48, 0.42) + tilt * 0.13;
+        float radius = length((uv - focus) * float2(1.0, 1.35));
+        phase = radius * 82.0 * textureScale - time * 0.55;
+        grain = pow(0.5 + 0.5 * cos(phase), 4.0);
+    } else {
+        float sweep = uv.x * 0.72 + uv.y * 0.28 + tilt.x * 0.23 - tilt.y * 0.12;
+        float slit = exp(-pow((sweep - 0.5) * 11.0, 2.0));
+        phase = angle * 2.0 + sweep * 26.0 + time * 0.18;
+        grain = slit * (0.35 + 0.65 * (0.5 + 0.5 * sin(phase)));
     }
 
-    float3 base = float3(source.rgb) / alpha;
-    // Stronger chroma blend makes the rainbow visible on the character,
-    // while retaining enough original color to recognize the illustration.
-    float blend = foil * 0.58;
-    float3 tinted = mix(base, rainbow, blend);
-    tinted += rainbow * foil * 0.12;
-    tinted = clamp(tinted, 0.0, 1.0);
-
-    return half4(half3(tinted * alpha), source.a);
+    float spectralPhase = phase * 0.075 + uv.x * 0.52 + uv.y * 0.36 + dot(tilt, float2(0.19, -0.16));
+    float3 spectrum = 0.5 + 0.5 * cos(6.2831853 * (spectralPhase + float3(0.0, 0.67, 0.33)));
+    float2 lightVector = normalize(float2(0.35 + tilt.x, -0.45 + tilt.y));
+    float specular = pow(max(0.0, dot(normalize(float3(p.x, -p.y, 0.72)),
+                                      normalize(float3(lightVector, 0.9)))), mix(8.0, 42.0, relief));
+    float directional = 0.35 + 0.65 * max(0.0, dot(float2(0.001, 1.0),
+                                                   normalize(float2(tilt.x + 0.15, tilt.y + 0.35))));
+    float foil = clamp((0.12 + grain * 0.72 + specular * relief * 0.55) * intensity * directional, 0.0, 1.25);
+    float3 rgb = spectrum * foil + float3(1.0) * specular * relief * 0.32;
+    float alpha = clamp((0.10 + grain * 0.32 + specular * 0.16) * intensity, 0.0, 0.62);
+    return half4(half3(clamp(rgb, 0.0, 1.0)), source.a * half(alpha));
 }

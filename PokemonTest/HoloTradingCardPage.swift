@@ -1,438 +1,322 @@
 import SwiftUI
+import UIKit
+
+private enum FoilStyle: String, CaseIterable, Identifiable {
+    case smooth = "Smooth", hairline = "Hairline", pillar = "Pillar beams", crosshatch = "Crosshatch"
+    case crackedIce = "Cracked ice", glitter = "Glitter", ripple = "Water ripple", catEye = "Cat eye"
+    var id: String { rawValue }
+    var index: Float { Float(Self.allCases.firstIndex(of: self) ?? 0) }
+}
+private enum FoilMask: String, CaseIterable, Identifiable {
+    case full = "Full face", art = "Art window", reverse = "Reverse holo"
+    var id: String { rawValue }
+}
 
 struct HoloTradingCardPage: View {
-    @State private var isFront = false
-    @State private var dragPoint = CGSize.zero
-    @State private var isDragging = false
-    @State private var depth: Double = 0
-    @State private var contourGlow: Double = 0.15
-
-    private let cardRatio: CGFloat = 0.70
-
-    private var tiltX: Double { Double(-dragPoint.height / 8) }
-    private var tiltY: Double { Double(dragPoint.width / 7) }
+    @State private var style: FoilStyle = .smooth
+    @State private var mask: FoilMask = .full
+    @State private var intensity = 0.72
+    @State private var scale = 1.0
+    @State private var relief = 0.48
+    @State private var pointer = CGPoint(x: 0.5, y: 0.5)
+    @State private var dragging = false
+    @State private var back = false
+    @State private var autoRotate = false
+    @State private var autoAngle = 0.0
+    @State private var exportImage: UIImage?
+    @State private var showShare = false
 
     var body: some View {
         GeometryReader { geo in
-            let cardWidth = min(geo.size.width - 44, 370)
-            let cardHeight = cardWidth / cardRatio
-
             ZStack {
                 Color(red: 0.018, green: 0.025, blue: 0.055).ignoresSafeArea()
-                RadialGradient(colors: [.cyan.opacity(0.17), .clear],
-                               center: .init(x: 0.5, y: 0.38),
-                               startRadius: 5, endRadius: 360)
-                    .ignoresSafeArea()
-
-                VStack(spacing: 0) {
-                    header.padding(.top, 14)
-                    Spacer(minLength: 10)
-
-                    VStack(spacing: 14) {
-                        card(width: cardWidth, height: cardHeight)
-                            .frame(width: cardWidth, height: cardHeight)
-                            .rotation3DEffect(.degrees(tiltX), axis: (x: 1, y: 0, z: 0), perspective: 0.62)
-                            .rotation3DEffect(.degrees(tiltY), axis: (x: 0, y: 1, z: 0), perspective: 0.62)
-                            .scaleEffect(isDragging ? 1.018 : 1)
-                            .shadow(color: .cyan.opacity(0.16), radius: 30, x: -8, y: 16)
-                            .shadow(color: .purple.opacity(0.16), radius: 30, x: 8, y: 18)
-                            .gesture(
-                                DragGesture(minimumDistance: 0)
-                                    .onChanged { value in
-                                        isDragging = true
-                                        dragPoint = CGSize(
-                                            width: max(-90, min(90, value.translation.width)),
-                                            height: max(-90, min(90, value.translation.height))
-                                        )
-                                    }
-                                    .onEnded { value in
-                                        if abs(value.translation.width) < 8 && abs(value.translation.height) < 8 {
-                                            withAnimation(.spring(response: 0.62, dampingFraction: 0.78)) {
-                                                isFront.toggle()
-                                            }
-                                        }
-                                        withAnimation(.spring(response: 0.5, dampingFraction: 0.72)) {
-                                            dragPoint = .zero
-                                            isDragging = false
-                                        }
-                                    }
-                            )
-
-                        HStack(spacing: 8) {
-                            Image(systemName: "hand.tap")
-                            Text(isFront ? "TAP TO REVEAL BACK" : "TAP TO REVEAL FRONT")
-                            Circle().fill(.cyan).frame(width: 4, height: 4)
-                            Text("DRAG TO ROTATE")
+                RadialGradient(colors: [.cyan.opacity(0.15), .purple.opacity(0.07), .clear],
+                               center: .init(x: 0.5, y: 0.32), startRadius: 8, endRadius: 430).ignoresSafeArea()
+                ScrollView(showsIndicators: false) {
+                    VStack(spacing: 19) {
+                        header
+                        card(width: min(330, geo.size.width - 52))
+                        Text("DRAG TO TILT   ·   TAP TO FLIP   ·   AUTO ROTATE")
+                            .font(.system(size: 8, weight: .bold)).tracking(1.15)
+                            .foregroundStyle(.white.opacity(0.42))
+                        stylePanel
+                        maskPanel
+                        parameterPanel
+                        HStack(spacing: 10) {
+                            Button(action: exportPNG) {
+                                Label("EXPORT PNG", systemImage: "square.and.arrow.up")
+                                    .font(.system(size: 10, weight: .black)).tracking(0.8)
+                                    .frame(maxWidth: .infinity).padding(.vertical, 14)
+                                    .background(.cyan.opacity(0.17), in: RoundedRectangle(cornerRadius: 12))
+                                    .overlay(RoundedRectangle(cornerRadius: 12).stroke(.cyan.opacity(0.42), lineWidth: 1))
+                            }
+                            Button { autoRotate.toggle() } label: {
+                                Label(autoRotate ? "AUTO ON" : "AUTO", systemImage: "gyroscope")
+                                    .font(.system(size: 9, weight: .bold))
+                                    .padding(.horizontal, 13).padding(.vertical, 14)
+                                    .background(autoRotate ? .cyan.opacity(0.18) : .white.opacity(0.06), in: RoundedRectangle(cornerRadius: 12))
+                            }
+                            Button {
+                                intensity = 0.72; scale = 1; relief = 0.48
+                                style = .smooth; mask = .full; autoRotate = false
+                            } label: {
+                                Image(systemName: "arrow.counterclockwise")
+                                    .frame(width: 44, height: 42)
+                                    .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 12))
+                            }
                         }
-                        .font(.system(size: 9, weight: .bold, design: .rounded))
-                        .tracking(1.3)
-                        .foregroundStyle(.white.opacity(0.45))
+                        .buttonStyle(.plain).tint(.white)
+                        Text("SWIFTUI INTERACTION  ·  METAL DIFFRACTION  ·  ORIGINAL ARTWORK")
+                            .font(.system(size: 7, weight: .bold)).tracking(1)
+                            .foregroundStyle(.white.opacity(0.24))
                     }
-
-                    Spacer(minLength: 12)
-                    layerLegend
-                    controlPanel
-                        .padding(.top, 10)
-                        .padding(.bottom, 18)
+                    .padding(.horizontal, 22).padding(.top, 14).padding(.bottom, 30)
+                    .frame(maxWidth: 520).frame(maxWidth: .infinity)
                 }
-                .padding(.horizontal, 22)
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .preferredColorScheme(.dark)
+        .sheet(isPresented: $showShare) {
+            if let exportImage { ShareSheet(items: [exportImage]).ignoresSafeArea() }
+        }
+        .onChange(of: autoRotate) { _, enabled in
+            if enabled {
+                withAnimation(.linear(duration: 7).repeatForever(autoreverses: false)) { autoAngle = 360 }
+            } else { autoAngle = 0 }
+        }
     }
 
     private var header: some View {
         HStack {
             VStack(alignment: .leading, spacing: 5) {
-                HStack(spacing: 8) {
-                    Image(systemName: "sparkles.rectangle.stack").foregroundStyle(.cyan)
-                    Text("POKÉMON / HOLO LAB").foregroundStyle(.white)
-                }
-                .font(.system(size: 11, weight: .black, design: .rounded))
-                .tracking(2)
-                Text("LENTICULAR  ·  REALTIME FOIL")
-                    .font(.system(size: 8, weight: .bold))
-                    .tracking(2.1)
-                    .foregroundStyle(.white.opacity(0.35))
+                Label("HOLO LAB", systemImage: "sparkles.rectangle.stack")
+                    .font(.system(size: 13, weight: .black, design: .rounded)).tracking(2.2).foregroundStyle(.white)
+                Text("REALTIME HOLOGRAPHIC CARD STUDIO")
+                    .font(.system(size: 8, weight: .bold)).tracking(1.6).foregroundStyle(.white.opacity(0.38))
             }
             Spacer()
-            Text(isFront ? "FRONT SIDE" : "BACK SIDE")
-                .font(.system(size: 8, weight: .black))
-                .tracking(1.4)
-                .foregroundStyle(isFront ? .cyan : .white.opacity(0.55))
-                .padding(.horizontal, 11)
-                .padding(.vertical, 8)
+            Text(back ? "BACK SIDE" : "FRONT SIDE")
+                .font(.system(size: 8, weight: .black)).tracking(1)
+                .padding(.horizontal, 10).padding(.vertical, 8)
                 .background(.white.opacity(0.06), in: Capsule())
-                .overlay(Capsule().stroke(.white.opacity(0.12), lineWidth: 1))
         }
     }
 
-    private func card(width: CGFloat, height: CGFloat) -> some View {
-        ZStack {
-            backFace(width: width, height: height)
-                .rotation3DEffect(.degrees(isFront ? 180 : 0), axis: (x: 0, y: 1, z: 0), perspective: 0.55)
-                .opacity(isFront ? 0 : 1)
-
-            frontFace(width: width, height: height)
-                .rotation3DEffect(.degrees(isFront ? 0 : -180), axis: (x: 0, y: 1, z: 0), perspective: 0.55)
-                .opacity(isFront ? 1 : 0)
-        }
-        .frame(width: width, height: height)
-        .clipShape(RoundedRectangle(cornerRadius: 25, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: 25, style: .continuous)
-                .strokeBorder(.white.opacity(0.16), lineWidth: 0.8)
-        }
-        .animation(.spring(response: 0.72, dampingFraction: 0.82), value: isFront)
-    }
-
-    private func backFace(width: CGFloat, height: CGFloat) -> some View {
-        ZStack {
-            LinearGradient(colors: [Color(red: 0.035, green: 0.075, blue: 0.16),
-                                    Color(red: 0.12, green: 0.055, blue: 0.22),
-                                    Color(red: 0.025, green: 0.045, blue: 0.11)],
-                           startPoint: .topLeading, endPoint: .bottomTrailing)
-            Circle().stroke(.cyan.opacity(0.32), lineWidth: 1).frame(width: width * 0.76)
-            Circle().stroke(.purple.opacity(0.38), lineWidth: 1).frame(width: width * 0.58)
-            Image(systemName: "sparkles")
-                .font(.system(size: 64, weight: .ultraLight))
-                .foregroundStyle(.cyan.opacity(0.16))
-            VStack(spacing: 0) {
-                HStack {
-                    Text("POKÉMON").font(.system(size: 12, weight: .black, design: .rounded)).tracking(3)
-                    Spacer()
-                    Text("TCG · 001").font(.system(size: 8, weight: .bold, design: .monospaced)).tracking(1.5)
+    private func card(width: CGFloat) -> some View {
+        let height = width * 1.43
+        return cardFace(width: width, height: height)
+            .frame(width: width, height: height)
+            .rotation3DEffect(.degrees(dragging ? Double((pointer.y - 0.5) * -34) : 0),
+                              axis: (x: 1, y: 0, z: 0), perspective: 0.58)
+            .rotation3DEffect(.degrees(dragging ? Double((pointer.x - 0.5) * 42) : autoAngle),
+                              axis: (x: 0, y: 1, z: 0), perspective: 0.58)
+            .scaleEffect(dragging ? 1.025 : 1)
+            .shadow(color: .cyan.opacity(0.17), radius: 28, x: -8, y: 16)
+            .shadow(color: .purple.opacity(0.16), radius: 30, x: 8, y: 18)
+            .contentShape(RoundedRectangle(cornerRadius: 24))
+            .gesture(DragGesture(minimumDistance: 3).onChanged { value in
+                dragging = true
+                pointer = CGPoint(x: min(max(value.location.x / width, 0), 1),
+                                  y: min(max(value.location.y / height, 0), 1))
+            }.onEnded { _ in
+                withAnimation(.spring(response: 0.65, dampingFraction: 0.72)) {
+                    dragging = false; pointer = CGPoint(x: 0.5, y: 0.5)
                 }
-                .foregroundStyle(.white.opacity(0.82))
-                Spacer()
+            })
+            .onTapGesture { withAnimation(.spring(response: 0.65, dampingFraction: 0.78)) { back.toggle() } }
+    }
+
+    @ViewBuilder private func cardFace(width: CGFloat, height: CGFloat) -> some View {
+        ZStack {
+            if back {
                 ZStack {
-                    Circle().fill(.cyan.opacity(0.08)).frame(width: width * 0.52)
-                    Image(systemName: "circle.hexagongrid.fill")
-                        .font(.system(size: 86, weight: .ultraLight))
-                        .symbolRenderingMode(.palette)
-                        .foregroundStyle(.cyan.opacity(0.8), .purple.opacity(0.75))
-                    Image(systemName: "bolt.fill")
-                        .font(.system(size: 36, weight: .light))
-                        .foregroundStyle(.white.opacity(0.88))
+                    LinearGradient(colors: [Color(red: 0.04, green: 0.09, blue: 0.2),
+                                            Color(red: 0.12, green: 0.055, blue: 0.23),
+                                            Color(red: 0.025, green: 0.045, blue: 0.11)],
+                                   startPoint: .topLeading, endPoint: .bottomTrailing)
+                    Circle().stroke(.cyan.opacity(0.38), lineWidth: 1).frame(width: width * 0.76)
+                    Circle().stroke(.purple.opacity(0.35), lineWidth: 1).frame(width: width * 0.58)
+                    VStack {
+                        HStack { Text("HOLO LAB").font(.system(size: 12, weight: .black)).tracking(3); Spacer(); Text("001 / 999") }
+                        Spacer()
+                        Image(systemName: "circle.hexagongrid.fill").font(.system(size: width * 0.25, weight: .ultraLight))
+                            .symbolRenderingMode(.palette).foregroundStyle(.cyan, .purple)
+                        Spacer()
+                        Text("ILLUSTRATED COLLECTION").font(.system(size: 9, weight: .black)).tracking(2)
+                        Text("TURN THE CARD TO DISCOVER").font(.system(size: 7)).tracking(1.5)
+                    }.foregroundStyle(.white.opacity(0.8)).padding(22)
                 }
-                Spacer()
-                VStack(spacing: 8) {
-                    Rectangle().fill(.white.opacity(0.28)).frame(height: 0.7)
-                    Text("ILLUSTRATED COLLECTION").font(.system(size: 9, weight: .black)).tracking(2.5)
-                    Text("TURN THE CARD TO DISCOVER")
-                        .font(.system(size: 7, weight: .medium)).tracking(2)
-                        .foregroundStyle(.white.opacity(0.45))
+            } else {
+                ZStack {
+                    Image("CardBackground").resizable().scaledToFill().frame(width: width, height: height).clipped()
+                        .offset(x: (0.5 - pointer.x) * (dragging ? 18 : 0), y: (0.5 - pointer.y) * (dragging ? 14 : 0))
+                    LinearGradient(colors: [.black.opacity(0.03), .clear, .black.opacity(0.22)], startPoint: .top, endPoint: .bottom)
+                    Image("CardSubject").resizable().scaledToFit()
+                        .frame(width: width * 0.98, height: height * 0.88)
+                        .offset(x: (pointer.x - 0.5) * (dragging ? 28 : 0),
+                                y: height * 0.012 + (pointer.y - 0.5) * (dragging ? 22 : 0))
+                    foil(width: width, height: height)
+                    typography(width: width)
+                    // Keep the supplied frame PNG in its original colors, at the card's
+                    // exact coordinate origin, and above the character and foil layers.
+                    Image("CardFrame").resizable().scaledToFill()
+                        .frame(width: width, height: height).clipped().allowsHitTesting(false)
                 }
-                .foregroundStyle(.white.opacity(0.72))
             }
-            .padding(22)
         }
         .frame(width: width, height: height)
-        .overlay {
-            RoundedRectangle(cornerRadius: 25).stroke(.white.opacity(0.12), lineWidth: 7).padding(7)
-        }
+        .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 24).strokeBorder(.white.opacity(0.24), lineWidth: 1))
+        .animation(.spring(response: 0.55, dampingFraction: 0.8), value: back)
     }
 
-    private func frontFace(width: CGFloat, height: CGFloat) -> some View {
-        let viewX = dragPoint.width / 90
-        let viewY = dragPoint.height / 90
-        let signedDepth = CGFloat(depth)
-
-        return ZStack {
-            // Background plate: it moves independently, including at zero foreground depth.
-            Image("CardBackground")
-                .resizable()
-                .scaledToFill()
-                .frame(width: width, height: height)
-                .clipped()
-                .offset(x: -dragPoint.width * 0.045, y: -dragPoint.height * 0.045)
-
-            LinearGradient(colors: [.black.opacity(0.04), .clear, .black.opacity(0.34)],
-                           startPoint: .top, endPoint: .bottom)
-
-            // Colored foreground: signed depth changes parallax direction, never layer order.
-            Image("CardSubject")
-                .resizable()
-                .scaledToFit()
-                .frame(width: width * 0.98, height: height * 0.87)
-                .offset(
-                    x: dragPoint.width * (0.055 + signedDepth * 0.018),
-                    y: dragPoint.height * (0.05 + signedDepth * 0.018) + height * 0.015
-                )
-                .shadow(color: .cyan.opacity(contourGlow * 0.42), radius: 7 + contourGlow * 16, x: 0, y: 0)
-                .shadow(color: .purple.opacity(contourGlow * 0.22), radius: 14 + contourGlow * 22, x: 0, y: 0)
-
-            // Text and frame are the same upper UI plane, always above the character.
-            VStack(alignment: .leading, spacing: 0) {
-                HStack(alignment: .top) {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("CELESTIAL SERIES")
-                            .font(.system(size: 7, weight: .black)).tracking(2.1)
-                            .foregroundStyle(.white.opacity(0.72))
-                        Text("ARCANE SPARK")
-                            .font(.system(size: 20, weight: .black, design: .rounded))
-                            .tracking(0.2).foregroundStyle(.white)
-                            .shadow(color: .cyan.opacity(0.42), radius: 6)
-                    }
-                    Spacer()
-                    Text("EX")
-                        .font(.system(size: 15, weight: .black, design: .rounded))
-                        .foregroundStyle(.white)
-                        .padding(.horizontal, 10).padding(.vertical, 5)
-                        .background(LinearGradient(colors: [.cyan.opacity(0.8), .purple.opacity(0.8)],
-                                                   startPoint: .topLeading, endPoint: .bottomTrailing), in: Capsule())
-                }
-                Spacer()
-                HStack {
-                    Label("PS 180", systemImage: "heart.fill")
-                    Spacer()
-                    Text("NO. 001")
-                }
-                .font(.system(size: 9, weight: .bold, design: .rounded))
-                .foregroundStyle(.white.opacity(0.92))
-                Spacer()
-                Rectangle().fill(.white.opacity(0.5)).frame(height: 0.7)
-                HStack {
-                    Label("CRYSTAL SURGE", systemImage: "bolt.fill")
-                    Spacer()
-                    Text("120")
-                }
-                .font(.system(size: 10, weight: .black)).foregroundStyle(.white).padding(.top, 9)
-                Text("Ancient energy awakens within the luminous crystal core.")
-                    .font(.system(size: 8, weight: .medium))
-                    .foregroundStyle(.white.opacity(0.75)).padding(.top, 5)
-                HStack {
-                    Text("ILLUSTRATION RARE")
-                    Spacer()
-                    Text("HOLO LAB · ORIGINAL")
-                }
-                .font(.system(size: 6, weight: .bold)).tracking(1)
-                .foregroundStyle(.white.opacity(0.58)).padding(.top, 10)
-            }
-            .padding(19)
-            .offset(x: dragPoint.width * max(0, signedDepth) * 0.018,
-                    y: dragPoint.height * max(0, signedDepth) * 0.018)
-
-            Image("CardFrame")
-                .resizable()
-                .scaledToFill()
-                .frame(width: width, height: height)
-                .clipped()
-                .offset(x: dragPoint.width * max(0, signedDepth) * 0.018,
-                        y: dragPoint.height * max(0, signedDepth) * 0.018)
-                .allowsHitTesting(false)
-
-            // Foil illumination is independent from the contour-glow control.
-            HoloFoilSurface(viewX: viewX, viewY: viewY)
-                .blendMode(.screen)
-                .allowsHitTesting(false)
-        }
-        .frame(width: width, height: height)
-    }
-
-    private var layerLegend: some View {
-        VStack(spacing: 11) {
-            HStack {
-                Text("LAYERED CARD RENDERING")
-                    .font(.system(size: 9, weight: .black)).tracking(2)
-                    .foregroundStyle(.white.opacity(0.5))
-                Spacer()
-                Text("2.5D PARALLAX")
-                    .font(.system(size: 8, weight: .bold)).tracking(1.3)
-                    .foregroundStyle(.cyan.opacity(0.75))
-            }
-            HStack(spacing: 0) {
-                layerItem("01", "BACK")
-                layerItem("02", "BG")
-                layerItem("03", "SUBJECT")
-                layerItem("04", "TYPE")
-                layerItem("05", "FRAME")
-            }
-        }
-        .padding(13)
-        .background(.white.opacity(0.045), in: RoundedRectangle(cornerRadius: 16))
-        .overlay(RoundedRectangle(cornerRadius: 16).stroke(.white.opacity(0.08), lineWidth: 1))
-    }
-
-    private func layerItem(_ number: String, _ name: String) -> some View {
-        VStack(spacing: 5) {
-            Text(number).font(.system(size: 9, weight: .black, design: .monospaced))
-                .foregroundStyle(.cyan.opacity(0.85))
-            Text(name).font(.system(size: 7, weight: .bold)).tracking(0.5)
-                .foregroundStyle(.white.opacity(0.48))
-        }
-        .frame(maxWidth: .infinity)
-    }
-
-    private var controlPanel: some View {
-        VStack(spacing: 9) {
-            HStack {
-                Text("DEPTH")
-                Spacer()
-                Text(String(format: "%+.2f×", depth))
-                    .monospacedDigit()
-            }
-            .font(.system(size: 8, weight: .black)).tracking(1.2)
-            .foregroundStyle(.white.opacity(0.62))
-            Slider(value: $depth, in: -3...3, step: 0.05)
-                .tint(.cyan)
-
-            HStack {
-                Text("CONTOUR GLOW")
-                Spacer()
-                Text(String(format: "%.2f×", contourGlow))
-                    .monospacedDigit()
-            }
-            .font(.system(size: 8, weight: .black)).tracking(1.2)
-            .foregroundStyle(.white.opacity(0.62))
-            Slider(value: $contourGlow, in: 0...3, step: 0.05)
-                .tint(.purple)
-        }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 11)
-        .background(.white.opacity(0.045), in: RoundedRectangle(cornerRadius: 14))
-        .overlay(RoundedRectangle(cornerRadius: 14).stroke(.white.opacity(0.08), lineWidth: 1))
-    }
-}
-
-// View-dependent foil: a moving diffraction field, fine lenticular bands and sparse glints.
-// The supplied art remains visible; this is a lighting pass, not an opaque glass pane.
-private struct HoloFoilSurface: View {
-    let viewX: CGFloat
-    let viewY: CGFloat
-
-    var body: some View {
+    private func foil(width: CGFloat, height: CGFloat) -> some View {
         TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: false)) { timeline in
-            let time = timeline.date.timeIntervalSinceReferenceDate
-            GeometryReader { proxy in
-                let size = proxy.size
-                ZStack {
-                    LinearGradient(
-                        stops: [
-                            .init(color: .clear, location: 0.00),
-                            .init(color: Color(red: 0.18, green: 0.88, blue: 1).opacity(0.22), location: 0.22),
-                            .init(color: Color(red: 0.52, green: 0.30, blue: 1).opacity(0.24), location: 0.43),
-                            .init(color: Color(red: 1, green: 0.34, blue: 0.72).opacity(0.20), location: 0.61),
-                            .init(color: Color(red: 1, green: 0.82, blue: 0.34).opacity(0.14), location: 0.76),
-                            .init(color: .clear, location: 1.00)
-                        ],
-                        startPoint: UnitPoint(x: 0.08 + viewX * 0.22 + sin(time * 0.24) * 0.08,
-                                              y: 0.02 + viewY * 0.10),
-                        endPoint: UnitPoint(x: 0.92 + viewX * 0.22 + sin(time * 0.24) * 0.08,
-                                            y: 0.98 + viewY * 0.10)
-                    )
-                    .blendMode(.screen)
-
-                    // A second narrow spectral reflection gives the foil a directional sweep.
-                    LinearGradient(
-                        colors: [.clear, .white.opacity(0.10), .cyan.opacity(0.16),
-                                 .purple.opacity(0.12), .clear],
-                        startPoint: UnitPoint(x: -0.35 + viewX * 0.35 + sin(time * 0.18) * 0.12, y: 0),
-                        endPoint: UnitPoint(x: 0.42 + viewX * 0.35 + sin(time * 0.18) * 0.12, y: 1)
-                    )
-                    .blendMode(.screen)
-
-                    LenticularFoilLines(viewX: viewX, viewY: viewY)
-                        .opacity(0.34)
-
-                    FoilGlints(time: time)
-                        .frame(width: size.width, height: size.height)
-                        .opacity(0.46)
-                        .blendMode(.screen)
-
-                    RadialGradient(
-                        colors: [.white.opacity(0.12), .clear],
-                        center: UnitPoint(x: 0.5 + viewX * 0.28, y: 0.42 + viewY * 0.25),
-                        startRadius: 1,
-                        endRadius: size.width * 0.52
-                    )
-                    .blendMode(.screen)
+            Rectangle().fill(.white)
+                .colorEffect(ShaderLibrary.default.holoFoil(
+                    .float2(Float(width), Float(height)),
+                    .float2(Float(pointer.x), Float(pointer.y)),
+                    .float(style.index), .float(Float(intensity)),
+                    .float(Float(scale)), .float(Float(relief)),
+                    .float(Float(timeline.date.timeIntervalSinceReferenceDate))
+                ))
+                .opacity(0.92)
+                .mask {
+                    switch mask {
+                    case .full: Rectangle()
+                    case .art:
+                        Image("CardSubject").resizable().scaledToFit()
+                            .frame(width: width * 0.98, height: height * 0.88).offset(y: height * 0.012)
+                    case .reverse:
+                        Rectangle().overlay {
+                            Image("CardSubject").resizable().scaledToFit()
+                                .frame(width: width * 0.98, height: height * 0.88)
+                                .offset(y: height * 0.012).blendMode(.destinationOut)
+                        }.compositingGroup()
+                    }
                 }
-                .frame(width: size.width, height: size.height)
-                .clipped()
+                .blendMode(.screen)
+        }
+    }
+
+    private func typography(width: CGFloat) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .top) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("CELESTIAL SERIES").font(.system(size: width * 0.022, weight: .black)).tracking(2)
+                    Text("ARCANE SPARK").font(.system(size: width * 0.061, weight: .black, design: .rounded))
+                }
+                Spacer()
+                Text("EX").font(.system(size: width * 0.047, weight: .black))
+                    .padding(.horizontal, 10).padding(.vertical, 5)
+                    .background(LinearGradient(colors: [.cyan.opacity(0.7), .purple.opacity(0.75)], startPoint: .topLeading, endPoint: .bottomTrailing), in: Capsule())
+            }
+            Spacer()
+            HStack { Label("PS 180", systemImage: "heart.fill"); Spacer(); Text("NO. 001") }
+                .font(.system(size: width * 0.027, weight: .bold))
+            Spacer()
+            VStack(alignment: .leading, spacing: 6) {
+                Rectangle().fill(.white.opacity(0.55)).frame(height: 0.7)
+                HStack { Label("CRYSTAL SURGE", systemImage: "bolt.fill"); Spacer(); Text("120") }
+                    .font(.system(size: width * 0.03, weight: .black))
+                Text("Ancient energy awakens within the luminous crystal core.")
+                    .font(.system(size: width * 0.023, weight: .medium)).foregroundStyle(.white.opacity(0.76))
+                HStack { Text("ILLUSTRATION RARE"); Spacer(); Text("HOLO LAB · ORIGINAL") }
+                    .font(.system(size: width * 0.018, weight: .bold)).tracking(0.8)
+                    .foregroundStyle(.white.opacity(0.6)).padding(.top, 4)
             }
         }
+        .foregroundStyle(.white).padding(width * 0.058).allowsHitTesting(false)
+    }
+
+    private var stylePanel: some View {
+        VStack(alignment: .leading, spacing: 11) {
+            sectionTitle("FOIL MATERIAL", note: "8 diffraction patterns")
+            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 8) {
+                ForEach(FoilStyle.allCases) { item in
+                    Button { style = item } label: {
+                        HStack(spacing: 7) {
+                            Circle().fill(AngularGradient(colors: [.cyan, .purple, .pink, .yellow, .cyan], center: .center)).frame(width: 15, height: 15)
+                            Text(item.rawValue).font(.system(size: 10, weight: .semibold))
+                            Spacer()
+                            if style == item { Image(systemName: "checkmark.circle.fill").foregroundStyle(.cyan) }
+                        }
+                        .foregroundStyle(style == item ? .white : .white.opacity(0.58))
+                        .padding(10).background(style == item ? .cyan.opacity(0.12) : .white.opacity(0.045), in: RoundedRectangle(cornerRadius: 10))
+                        .overlay(RoundedRectangle(cornerRadius: 10).stroke(style == item ? .cyan.opacity(0.45) : .white.opacity(0.07), lineWidth: 1))
+                    }.buttonStyle(.plain)
+                }
+            }
+        }.panel()
+    }
+
+    private var maskPanel: some View {
+        VStack(alignment: .leading, spacing: 11) {
+            sectionTitle("HOLO MASK", note: "Choose where foil appears")
+            HStack(spacing: 7) {
+                ForEach(FoilMask.allCases) { item in
+                    Button { mask = item } label: {
+                        Text(item.rawValue).font(.system(size: 9, weight: .bold))
+                            .frame(maxWidth: .infinity).padding(.vertical, 10)
+                            .foregroundStyle(mask == item ? .white : .white.opacity(0.5))
+                            .background(mask == item ? .purple.opacity(0.24) : .white.opacity(0.045), in: RoundedRectangle(cornerRadius: 9))
+                    }.buttonStyle(.plain)
+                }
+            }
+        }.panel()
+    }
+
+    private var parameterPanel: some View {
+        VStack(spacing: 14) {
+            sectionTitle("MATERIAL PARAMETERS", note: "Live Metal rendering")
+            sliderRow("FOIL INTENSITY", value: $intensity, range: 0...1.5)
+            sliderRow("TEXTURE SCALE", value: $scale, range: 0.35...2.5)
+            sliderRow("RELIEF / SPECULAR", value: $relief, range: 0...1)
+        }.panel()
+    }
+
+    private func sliderRow(_ title: String, value: Binding<Double>, range: ClosedRange<Double>) -> some View {
+        VStack(spacing: 6) {
+            HStack {
+                Text(title).font(.system(size: 8, weight: .black)).tracking(1.1)
+                Spacer()
+                Text(String(format: "%.2f×", value.wrappedValue))
+                    .font(.system(size: 9, weight: .bold, design: .monospaced)).foregroundStyle(.cyan)
+            }
+            Slider(value: value, in: range).tint(.cyan)
+        }
+    }
+
+    private func sectionTitle(_ title: String, note: String) -> some View {
+        HStack {
+            Text(title).font(.system(size: 9, weight: .black)).tracking(1.5)
+            Spacer()
+            Text(note).font(.system(size: 8)).foregroundStyle(.white.opacity(0.34))
+        }.foregroundStyle(.white.opacity(0.76))
+    }
+
+    private func exportPNG() {
+        let renderer = ImageRenderer(content: cardFace(width: 900, height: 1287).frame(width: 900, height: 1287)
+            .environment(\.colorScheme, .dark))
+        renderer.scale = 1
+        if let image = renderer.uiImage { exportImage = image; showShare = true }
     }
 }
 
-private struct LenticularFoilLines: View {
-    let viewX: CGFloat
-    let viewY: CGFloat
-
-    var body: some View {
-        Canvas { context, size in
-            var path = Path()
-            let spacing: CGFloat = 3.2
-            let shift = (viewX * 5 + viewY * 2).truncatingRemainder(dividingBy: spacing)
-            stride(from: -spacing, through: size.height + spacing, by: spacing).forEach { y in
-                path.move(to: CGPoint(x: 0, y: y + shift))
-                path.addLine(to: CGPoint(x: size.width, y: y + shift))
-            }
-            context.stroke(path, with: .color(.white.opacity(0.22)), lineWidth: 0.42)
-        }
+private struct PanelModifier: ViewModifier {
+    func body(content: Content) -> some View {
+        content.padding(14).background(.white.opacity(0.045), in: RoundedRectangle(cornerRadius: 15))
+            .overlay(RoundedRectangle(cornerRadius: 15).stroke(.white.opacity(0.075), lineWidth: 1))
     }
 }
+private extension View { func panel() -> some View { modifier(PanelModifier()) } }
 
-private struct FoilGlints: View {
-    let time: TimeInterval
-
-    var body: some View {
-        Canvas { context, size in
-            // Fixed seeds keep the foil grain stable while its highlights breathe.
-            for index in 0..<34 {
-                let seed = Double(index)
-                let x = CGFloat((sin(seed * 127.1) * 43758.5453).truncatingRemainder(dividingBy: 1).magnitude)
-                let y = CGFloat((sin(seed * 311.7 + 2.4) * 24634.6345).truncatingRemainder(dividingBy: 1).magnitude)
-                let pulse = 0.5 + 0.5 * sin(time * (0.7 + seed.truncatingRemainder(dividingBy: 1.7)) + seed * 4.1)
-                let radius = CGFloat(0.45 + pulse * 1.15)
-                let rect = CGRect(x: x * size.width, y: y * size.height, width: radius * 2, height: radius * 2)
-                context.fill(Path(ellipseIn: rect), with: .color(.white.opacity(0.12 + pulse * 0.34)))
-            }
-        }
+private struct ShareSheet: UIViewControllerRepresentable {
+    let items: [Any]
+    func makeUIViewController(context: Context) -> UIActivityViewController {
+        UIActivityViewController(activityItems: items, applicationActivities: nil)
     }
+    func updateUIViewController(_ controller: UIActivityViewController, context: Context) {}
 }
 
-#Preview {
-    HoloTradingCardPage()
-}
+#Preview { HoloTradingCardPage() }
